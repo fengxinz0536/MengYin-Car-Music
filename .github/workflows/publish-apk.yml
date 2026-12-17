@@ -1,0 +1,32 @@
+name: Publish APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/publish-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and verify APK
+        run: |
+          curl -fL --retry 3 --retry-delay 2 -o "梦音-v1.3.3-armeabi-v7a-08.apk" "https://aka.doubaocdn.com/s/eyrJdzmQwo"
+          echo "92440EE1CC95FF77C234E9306F957656EBAF4583542F28FBA0E854222FCF780A  梦音-v1.3.3-armeabi-v7a-08.apk" | sha256sum -c -
+          ls -lh *.apk
+
+      - name: Commit APK
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "梦音-v1.3.3-armeabi-v7a-08.apk"
+          git commit -m "Add MengYin v1.3.3 APK"
+          git push
