@@ -19,14 +19,21 @@ jobs:
 
       - name: Download and verify APK
         run: |
-          curl -fL --retry 3 --retry-delay 2 -o "梦音-v1.3.3-armeabi-v7a-08.apk" "https://aka.doubaocdn.com/s/eyrJdzmQwo"
-          echo "92440EE1CC95FF77C234E9306F957656EBAF4583542F28FBA0E854222FCF780A  梦音-v1.3.3-armeabi-v7a-08.apk" | sha256sum -c -
+          set -e
+          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v1.3.3-diag-armeabi-v7a-26.apk" "https://aka.doubaocdn.com/s/1mvdfF1Elq"
+          echo "0dd82f998084f5b0609402f6b3932a58f04eec14d6abe01fc41f9b8966d91138  梦音-v1.3.3-diag-armeabi-v7a-26.apk" | sha256sum -c -
+          rm -f "梦音-v1.3.3-armeabi-v7a-08.apk"
           ls -lh *.apk
 
       - name: Commit APK
         run: |
+          set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "梦音-v1.3.3-armeabi-v7a-08.apk"
-          git commit -m "Add MengYin v1.3.3 APK"
-          git push
+          git add -A
+          if git diff --cached --quiet; then
+            echo "APK already up to date"
+          else
+            git commit -m "Publish MengYin v1.3.3-diag18 (25) APK"
+            git push
+          fi
