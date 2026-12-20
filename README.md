@@ -12,7 +12,7 @@
 - SHA-256：`015866a212381bfdb2e3d6475b18a1dad309772ef63694f5e7d184ad9e4659c2`
 - 测试：41 项单元测试全部通过（0 失败 / 0 错误）
 - 详细更新日志：[CHANGELOG.md](./CHANGELOG.md) ｜ [v2.0.0-alpha22 升级说明](./docs/更新说明-v2.0.0-alpha22.md)
-- GitHub Releases：<https://github.com/fengxinz0536/MengYin-Car-Music/releases>
+- GitHub Releases：<https://github.com/fengxinz0536/MoYin-Muysic/releases>
 
 ## 本版升级亮点
 
