@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 顺序播放：一支向右的直箭头，表示按顺序单向前进；不再使用类似播放列表的横线图标。 -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,10.5h11.2V6.5L21,12l-5.8,5.5v-4H4z" />
+</vector>

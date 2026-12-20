@@ -1,0 +1,1 @@
+# Keep Media3 and Compose defaults; project-specific rules can be added here later.

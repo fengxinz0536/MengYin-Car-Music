@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+dist/
+*.apk
+!梦音-v2.0.0-alpha22-debug.apk
