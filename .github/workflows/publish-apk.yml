@@ -1,4 +1,4 @@
-name: Publish APK
+name: Publish MengYin Release
 
 on:
   push:
@@ -16,24 +16,48 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Download and verify APK
+      - name: Download and verify repository source bundle
         run: |
-          set -e
-          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v1.3.3-diag-armeabi-v7a-26.apk" "https://aka.doubaocdn.com/s/1mvdfF1Elq"
-          echo "0dd82f998084f5b0609402f6b3932a58f04eec14d6abe01fc41f9b8966d91138  梦音-v1.3.3-diag-armeabi-v7a-26.apk" | sha256sum -c -
-          rm -f "梦音-v1.3.3-armeabi-v7a-08.apk"
-          ls -lh *.apk
+          set -euo pipefail
+          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/nPHdlvlXFG"
+          echo "c6951a705f8cc1e4da2bc119410b56d36f5a96a7f29a4b84d047c377ec9b2164  /tmp/mengyin-source.zip" | sha256sum -c -
+          unzip -o /tmp/mengyin-source.zip -d .
+          rm -f local.properties
 
-      - name: Commit APK
+      - name: Download and verify alpha22 APK
         run: |
-          set -e
+          set -euo pipefail
+          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v2.0.0-alpha22-debug.apk" "https://aka.doubaocdn.com/s/e0GMhp2MJ3"
+          echo "015866a212381bfdb2e3d6475b18a1dad309772ef63694f5e7d184ad9e4659c2  梦音-v2.0.0-alpha22-debug.apk" | sha256sum -c -
+
+      - name: Commit source, docs and APK
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "APK already up to date"
+            echo "Repository already up to date"
           else
-            git commit -m "Publish MengYin v1.3.3-diag18 (25) APK"
+            git commit -m "Release v2.0.0-alpha22: source, APK, README and detailed changelog"
             git push
+          fi
+
+      - name: Create GitHub Release with detailed upgrade notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v2.0.0-alpha22"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "梦音 MUYSIC v2.0.0-alpha22" \
+              --notes-file "docs/更新说明-v2.0.0-alpha22.md" \
+              --prerelease \
+              "梦音-v2.0.0-alpha22-debug.apk"
+          else
+            echo "Release $TAG already exists"
           fi
