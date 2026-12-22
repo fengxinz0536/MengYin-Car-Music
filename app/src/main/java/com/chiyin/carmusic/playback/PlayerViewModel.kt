@@ -167,7 +167,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var pendingPlay: PendingPlay? = null
     private var pollJob: Job? = null
     private var scanJob: Job? = null
+    private var startupScanJob: Job? = null
     private var scanGeneration = 0
+    private var activeScanIsAuto = false
+    private var autoScanDeferredForPlayback = false
+    private var wasPlayingForScan = false
     private var lyricsJob: Job? = null
     private var lyricsGeneration = 0
     private var onlineSearchJob: Job? = null
@@ -197,6 +201,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var lastPersistAt = 0L
     private var lastPersistPosition = -1L
     private var lastPersistTrackId: Long? = null
+    private var lastPersistPlaying = false
 
     private var restoreGuardTrackId: Long? = null
     private var restoreGuardUntilMs = 0L
@@ -257,7 +262,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val stored = runCatching { settingsRepository.musicFolders.first() }.getOrDefault(emptyList())
             _folders.value = stored
             // 已有文件夹时即使尚未授予全盘存储权限，也应直接显示并播放文件夹音乐。
-            if (stored.isNotEmpty()) scanLibrary()
+            // 曲库刷新延后到启动稳定后再跑，避免一打开应用就与首曲播放争抢存储 IO。
+            if (stored.isNotEmpty()) scheduleStartupScan()
         }
         viewModelScope.launch {
             // 先恢复音效/播放内核，再恢复播放现场，避免兼容内核下首曲误用平台 FLAC 解码。
@@ -405,20 +411,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     preparingLabel = "",
                 )
             }
-            lastLyricsTrackId = track.id
-            if (track.isOnline) {
-                _lyrics.value = emptyList()
-                _lyricsLoading.value = false
-            } else {
-                loadLyrics(track)
-                startQueuePrepared(
-                    c,
-                    PendingPlay(restoredQueue, index, position, autoPlay = false),
-                    autoPlay = false,
-                )
-            }
+            // 只恢复界面上的播放记忆，不在此刻绑定队列或 prepare 播放器：
+            // 应用刚启动时如果立刻读文件预缓冲，会与曲库扫描争抢 U 盘/存储 IO，用户紧接着点播放就极易卡顿。
+            // 第一次点击播放时再由 playQueue() 一次性建立队列并开始缓冲，同时也避免启动时联网匹配歌词。
+            lastLyricsTrackId = null
+            _lyrics.value = emptyList()
+            _lyricsLoading.value = false
             lastPersistTrackId = track.id
             lastPersistPosition = position
+            lastPersistPlaying = false
             lastPersistAt = System.currentTimeMillis()
         }
     }
@@ -443,20 +444,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             .let { if (it >= 0) it else queue.indexOfFirst { item -> item.uri == current.uri }.coerceAtLeast(0) }
         val now = System.currentTimeMillis()
         val trackChanged = lastPersistTrackId != current.id
-        if (!force && !trackChanged &&
-            now - lastPersistAt < 2500L &&
-            abs(position - lastPersistPosition) < 1500L
-        ) {
-            return
-        }
-        lastPersistAt = now
-        lastPersistPosition = position
-        lastPersistTrackId = current.id
         val playingNow = when {
             c != null && c.isConnected && c.mediaItemCount > 0 ->
                 c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING)
             else -> state.isPlaying
         }
+        if (!force && !trackChanged) {
+            val positionChanged = abs(position - lastPersistPosition) >= 1500L
+            val stateChanged = playingNow != lastPersistPlaying
+            if (!positionChanged && !stateChanged) return
+            // 播放中按 2.5 秒节流；暂停/恢复或切歌立即落盘一次，暂停静止时不再反复写 DataStore。
+            if (playingNow && positionChanged && !stateChanged && now - lastPersistAt < 2500L) return
+        }
+        lastPersistAt = now
+        lastPersistPosition = position
+        lastPersistTrackId = current.id
+        lastPersistPlaying = playingNow
         val snapshot = PlaybackSnapshot(
             queue = queue,
             index = index,
@@ -534,6 +537,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             lastLyricsTrackId = current.id
             loadLyrics(current)
         }
+        // 播放开始/暂停时让出或恢复启动自动扫描，避免扫描和音频读取同时抢占存储。
+        if (playingNow) {
+            if (!wasPlayingForScan) {
+                wasPlayingForScan = true
+                yieldAutoScanForPlayback()
+            }
+        } else if (wasPlayingForScan) {
+            wasPlayingForScan = false
+            resumeAutoScanIfDeferred()
+        }
         if (previousTrack?.id != current?.id && current != null) {
             persistPlaybackIfNeeded(force = true)
         }
@@ -573,14 +586,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             .build()
     }
 
-    /** 老系统 MediaStore 的 content URI 对部分 FLAC 不能正常定位；能直读文件时优先交给 ExoPlayer 文件数据源。 */
+    /** 本地曲目直接构造文件 URI，避免为整个播放队列逐首做磁盘 stat 阻塞主线程。 */
     private fun playbackUri(track: Track): Uri {
         if (track.isOnline) return track.uri
         val path = track.path
-        if (!path.isNullOrBlank()) {
-            val file = File(path)
-            if (file.isFile && file.canRead()) return Uri.fromFile(file)
-        }
+        if (!path.isNullOrBlank()) return Uri.fromFile(File(path))
         return track.uri
     }
 
@@ -1158,14 +1168,84 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /* ----------------------------- 资料库与文件夹 ----------------------------- */
 
     /**
+     * 启动阶段延后执行的自动扫描：先让首屏和用户第一次点播顺利完成，
+     * 且一旦开始播放就取消/暂缓扫描，避免 U 盘/存储 IO 与音频读取互相抢占造成卡顿。
+     */
+    fun scheduleStartupScan(delayMs: Long = 1800L) {
+        startupScanJob?.cancel()
+        startupScanJob = viewModelScope.launch {
+            delay(delayMs)
+            startupScanJob = null
+            if (isPlaybackActive()) {
+                autoScanDeferredForPlayback = true
+                return@launch
+            }
+            scanLibraryInternal(announceFolderUri = null, auto = true)
+        }
+    }
+
+    private fun isPlaybackActive(): Boolean {
+        val state = _uiState.value
+        if (state.isPlaying) return true
+        val c = controller
+        return c != null && c.isConnected &&
+            (c.playWhenReady || c.playbackState == Player.STATE_BUFFERING)
+    }
+
+    private fun yieldAutoScanForPlayback() {
+        val hadPendingStartupScan = startupScanJob?.isActive == true
+        startupScanJob?.cancel()
+        startupScanJob = null
+        var cancelledAutoScan = false
+        if (activeScanIsAuto && scanJob?.isActive == true) {
+            // scanGeneration 递增让 finally 不再覆盖新状态，取消异常由扫描内部感知后停止继续遍历文件。
+            scanGeneration++
+            scanJob?.cancel()
+            scanJob = null
+            activeScanIsAuto = false
+            _isScanning.value = false
+            cancelledAutoScan = true
+        }
+        if (hadPendingStartupScan || cancelledAutoScan) {
+            autoScanDeferredForPlayback = true
+            wasPlayingForScan = true
+        }
+    }
+
+    private fun resumeAutoScanIfDeferred() {
+        if (!autoScanDeferredForPlayback || isPlaybackActive()) return
+        autoScanDeferredForPlayback = false
+        scheduleStartupScan(delayMs = 1200L)
+    }
+
+    /**
      * 同时刷新 MediaStore 与用户选择的 SAF 文件夹。
      * @param announceFolderUri 若本次由“选择文件夹”触发，扫描完成后自动切到该文件夹并提示结果。
      */
     fun scanLibrary(announceFolderUri: String? = null) {
+        scanLibraryInternal(announceFolderUri, auto = false)
+    }
+
+    private fun scanLibraryInternal(announceFolderUri: String?, auto: Boolean) {
+        if (auto) {
+            if (isPlaybackActive()) {
+                autoScanDeferredForPlayback = true
+                return
+            }
+        } else {
+            // 用户手动刷新优先：取消待执行的启动扫描，并接管正在进行的自动扫描。
+            startupScanJob?.cancel()
+            startupScanJob = null
+            autoScanDeferredForPlayback = false
+        }
         // 启动时 ViewModel 与界面可能同时触发刷新，已有扫描在跑时不重复取消重启。
-        if (announceFolderUri == null && _isScanning.value && scanJob?.isActive == true) return
+        if (announceFolderUri == null && _isScanning.value && scanJob?.isActive == true) {
+            if (auto) return
+            if (!activeScanIsAuto) return
+        }
         val generation = ++scanGeneration
         scanJob?.cancel()
+        activeScanIsAuto = auto
         _isScanning.value = true
         scanJob = viewModelScope.launch {
             try {
@@ -1173,7 +1253,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 val folderUris = _folders.value
                 val canScanLocal = hasAudioPermission(app)
                 val localTracks = if (canScanLocal) {
-                    runCatching { libraryRepository.scanLocal() }.getOrDefault(emptyList())
+                    try {
+                        libraryRepository.scanLocal()
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
                 } else {
                     emptyList()
                 }
@@ -1189,7 +1275,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     val scan = if (uri == null) {
                         LibraryRepository.FolderScan(raw, "已选文件夹", emptyList(), failed = true)
                     } else {
-                        runCatching { libraryRepository.scanFolder(uri) }.getOrElse {
+                        try {
+                            libraryRepository.scanFolder(uri)
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Throwable) {
                             LibraryRepository.FolderScan(raw, "已选文件夹", emptyList(), failed = true)
                         }
                     }
@@ -1197,15 +1287,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (generation != scanGeneration) return@launch
 
-                val folderTracks = folderScans.flatMap { it.tracks }
-                val merged = mergeTracks(localTracks, folderTracks)
-                val collections = folderScans
-                    .filter { !it.failed && it.tracks.isNotEmpty() }
-                    .map { FolderCollection(uri = it.uri, name = it.displayName, tracks = it.tracks) }
+                val (merged, collections) = withContext(Dispatchers.Default) {
+                    val folderTracks = folderScans.flatMap { it.tracks }
+                    val mergedTracks = mergeTracks(localTracks, folderTracks)
+                    val folderCollections = folderScans
+                        .filter { !it.failed && it.tracks.isNotEmpty() }
+                        .map { FolderCollection(uri = it.uri, name = it.displayName, tracks = it.tracks) }
+                    mergedTracks to folderCollections
+                }
+                if (generation != scanGeneration) return@launch
                 _tracks.value = merged
                 reconcilePlaybackMetadata(merged)
                 // 后台写入快照文件，不阻塞当前界面刷新。
-                runCatching { libraryRepository.saveCachedLibrary(merged) }
+                try {
+                    libraryRepository.saveCachedLibrary(merged)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Throwable) {
+                }
                 _folderSummary.value = FolderSummary(
                     folderCount = folderUris.size,
                     trackCount = merged.count { it.id < 0L },
@@ -1241,6 +1340,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             } finally {
                 if (generation == scanGeneration) {
                     _isScanning.value = false
+                    activeScanIsAuto = false
                 }
             }
         }
@@ -1675,6 +1775,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playQueue(list: List<Track>, startIndex: Int, startPositionMs: Long = 0L) {
         if (list.isEmpty()) return
+        yieldAutoScanForPlayback()
         val queue = list.toList()
         val safeIndex = startIndex.coerceIn(0, queue.lastIndex)
         val track = queue[safeIndex]
@@ -1853,6 +1954,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             if (c.playWhenReady) {
                 c.pause()
             } else {
+                yieldAutoScanForPlayback()
                 val queue = state.queue.ifEmpty { listOf(current) }
                 val index = queue.indexOfFirst { it.id == current.id }
                     .let { if (it >= 0) it else queue.indexOfFirst { item -> item.uri == current.uri }.coerceAtLeast(0) }

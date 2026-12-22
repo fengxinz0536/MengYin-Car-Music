@@ -4,19 +4,20 @@
 
 梦音（MoYin / MUYSIC）是一款面向 **安卓手机竖屏** 与 **车机横屏** 双形态的原生音乐播放器，基于 Kotlin + Jetpack Compose + Media3 构建。它把本地曲库、车机交互、歌词封面、播放列表与音效控制做进同一套轻量应用里，尤其适合 Android 6–9 的老车机、旧手机和注重本地播放的用户。
 
-[![Version](https://img.shields.io/badge/version-3.0.0--alpha12--01-e0566b)](https://github.com/fengxinz0536/MoYin-Muysic/releases)
+[![Version](https://img.shields.io/badge/version-3.0.0--alpha12--02-e0566b)](https://github.com/fengxinz0536/MoYin-Muysic/releases)
 [![Platform](https://img.shields.io/badge/Android-5.0%2B-3ddc84)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff)](https://kotlinlang.org)
 [![License](https://img.shields.io/badge/use-personal%20%26%20learning-lightgrey)](#说明)
 
 ## 最新版本
 
-- 版本：**v3.0.0-alpha12-01**（versionCode **212**）
-- APK：[梦音-v3.0.0-alpha12-01-debug.apk](./梦音-v3.0.0-alpha12-01-debug.apk)
-- 大小：18,108,062 字节（约 17.3 MB）
-- SHA-256：`462d0f48870abd7d6dfefb0e67fc97a71a665f084464f600f5c3c99f807a4acc`
-- 测试：**67 项单元测试全部通过**；已在 vivo X9s Plus（Android 8.1，1080×1920）完成横竖屏真机验收
-- 详细更新日志：[CHANGELOG.md](./CHANGELOG.md) ｜ [v3.0.0-alpha12-01 升级说明](./docs/更新说明-v3.0.0-alpha12-01.md)
+- 版本：**v3.0.0-alpha12-02**（versionCode **213**）
+- APK：[梦音-v3.0.0-alpha12-02-debug.apk](./梦音-v3.0.0-alpha12-02-debug.apk)
+- 大小：18,111,097 字节（约 17.3 MB）
+- SHA-256：`ca3c42483766edf4deb721fcd4831df03956932a72065e63a7a4ee7ec0037fe5`
+- 测试：**67 项单元测试全部通过**；已在 vivo X9s Plus（Android 8.1，1080×1920）完成横竖屏与冷启动播放真机验收
+- 本版重点：**优化车机刚启动后点播放的卡顿**——启动自动扫描延后并给播放让路、启动不再预建队列与预缓冲、文件夹歌曲元数据持久化缓存、暂停后不再重复写进度
+- 详细更新日志：[CHANGELOG.md](./CHANGELOG.md) ｜ [v3.0.0-alpha12-02 升级说明](./docs/更新说明-v3.0.0-alpha12-02.md)
 - GitHub Releases：<https://github.com/fengxinz0536/MoYin-Muysic/releases>
 
 ## 为什么选择梦音
@@ -35,7 +36,7 @@
 - 横屏播放页歌曲标题与歌词同轴居中，长标题走马灯滚动。
 - 横屏歌曲页支持 **横向五宫格** 选歌，一屏 5 张封面左右滑动；低高度屏幕自动紧凑排版，歌名不被裁切。
 - 支持方向盘 / 面板实体按键、音频焦点避让、媒体通知栏。
-- 播放记忆：冷启动恢复上次曲目、队列与进度，保持暂停、不自动外放。
+- 播放记忆与流畅起播：冷启动恢复上次曲目、队列与进度并保持暂停；自动扫描延后并给播放让路，启动不预建队列 / 不抢跑缓冲，老车机点播放更跟手。
 
 ### 2. 本地曲库，一站管好
 
@@ -120,4 +121,4 @@ docs/           产品方案、版本说明与开源许可
 
 - 本软件由 AI 辅助生成，仅供个人学习与娱乐使用；不内置任何音乐内容或盗版音源，用户自行导入的扩展脚本及内容需自行确保合法合规。
 - 当前版本为 3.0 预发布版（alpha），功能与界面仍在持续打磨；APK 为 debug 构建。
-- 历史版本：v3.0.0-alpha12-01（当前最新预发布版）、v2.0.0-alpha22、v1.3.3-diag18。
+- 历史版本：v3.0.0-alpha12-02（当前最新预发布版）、v3.0.0-alpha12-01、v2.0.0-alpha22、v1.3.3-diag18。

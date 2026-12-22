@@ -13,8 +13,8 @@ android {
         applicationId = "com.chiyin.carmusic"
         minSdk = 21
         targetSdk = 35
-        versionCode = 212
-        versionName = "3.0.0-alpha12-01"
+        versionCode = 213
+        versionName = "3.0.0-alpha12-02"
     }
 
     buildTypes {

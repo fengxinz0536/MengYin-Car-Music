@@ -100,7 +100,7 @@ private fun MengYinRoot(viewModel: PlayerViewModel = viewModel()) {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
-        if (granted) viewModel.scanLibrary()
+        if (granted) viewModel.scheduleStartupScan()
     }
     val folderPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -137,7 +137,7 @@ private fun MengYinRoot(viewModel: PlayerViewModel = viewModel()) {
                 Lifecycle.Event.ON_START -> AppVisibility.isAppVisible = true
                 Lifecycle.Event.ON_RESUME -> {
                     val nowGranted = hasAudioPermission(context)
-                    if (nowGranted && !hasPermission) viewModel.scanLibrary()
+                    if (nowGranted && !hasPermission) viewModel.scheduleStartupScan()
                     hasPermission = nowGranted
                     val overlayGranted = FloatingLyricsOverlay.canDrawOverlays(context)
                     overlayPermissionGranted = overlayGranted
@@ -167,7 +167,7 @@ private fun MengYinRoot(viewModel: PlayerViewModel = viewModel()) {
 
     LaunchedEffect(Unit) {
         if (hasAudioPermission(context)) {
-            viewModel.scanLibrary()
+            viewModel.scheduleStartupScan()
         } else {
             permissionLauncher.launch(requiredAudioPermission())
         }

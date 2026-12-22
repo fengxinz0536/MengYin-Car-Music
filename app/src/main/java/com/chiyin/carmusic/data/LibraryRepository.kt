@@ -745,12 +745,12 @@ class LibraryRepository(private val context: Context) {
                     val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, child.id)
                     val base = child.name.substringBeforeLast('.').lowercase()
                     val fallbackTitle = child.name.substringBeforeLast('.').ifBlank { child.name }
-                    val rawMeta = normalizeFileMeta(
-                        readMetadata(fileUri, fallbackTitle),
-                        child.name.substringBeforeLast('.'),
+                    // 二次启动优先读持久化元数据缓存，避免每首歌都重新走 MediaMetadataRetriever 读 U 盘。
+                    val meta = applyDownloadedMeta(
+                        readCachedFolderMeta(fileUri, child, fallbackTitle),
+                        child.name,
                     )
-                    if (!isLongEnough(rawMeta.durationMs)) continue
-                    val meta = applyDownloadedMeta(rawMeta, child.name)
+                    if (!isLongEnough(meta.durationMs)) continue
                     // 优先同名歌词/封面，再兼容“歌手 - 歌名.lrc”“歌名.jpg”等常见下载命名。
                     val lyricEntry = lookupSidecar(lyricsByBase, base, meta)
                     val cover = lookupSidecar(coversByBase, base, meta) ?: coverEntry
@@ -780,6 +780,8 @@ class LibraryRepository(private val context: Context) {
         } catch (_: Throwable) {
             // 权限被回收、U 盘已拔出或文档提供方异常时返回可读的失败状态，不让整个扫描崩溃。
             FolderScan(treeUri.toString(), fallbackName, emptyList(), failed = true)
+        } finally {
+            saveMetaCache()
         }
     }
 
@@ -880,7 +882,13 @@ class LibraryRepository(private val context: Context) {
         }
     }
 
-    private data class DocEntry(val id: String, val name: String, val mime: String?)
+    private data class DocEntry(
+        val id: String,
+        val name: String,
+        val mime: String?,
+        val modified: Long = 0L,
+        val size: Long = 0L,
+    )
 
     private fun lookupSidecar(map: Map<String, DocEntry>, base: String, meta: AudioMeta): DocEntry? {
         val title = meta.title.trim().lowercase()
@@ -949,20 +957,48 @@ class LibraryRepository(private val context: Context) {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_SIZE,
         )
         val result = ArrayList<DocEntry>()
         context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val modifiedCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
             while (cursor.moveToNext()) {
                 val id = cursor.getString(idCol) ?: continue
                 val name = cursor.getString(nameCol) ?: continue
                 val mime = if (cursor.isNull(mimeCol)) null else cursor.getString(mimeCol)
-                result.add(DocEntry(id, name, mime))
+                val modified = if (modifiedCol >= 0 && !cursor.isNull(modifiedCol)) cursor.getLong(modifiedCol) else 0L
+                val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
+                result.add(DocEntry(id, name, mime, modified, size))
             }
         }
         return result
+    }
+
+    /** SAF 文档也按「文档 URI + 修改时间 + 文件大小」缓存标签与时长，重启后无需逐首重新解码头信息。 */
+    private fun readCachedFolderMeta(uri: Uri, child: DocEntry, fallbackTitle: String): AudioMeta {
+        synchronized(this) { ensureMetaCacheLoaded() }
+        val key = "saf:$uri"
+        val cacheable = child.modified > 0L || child.size > 0L
+        val cached = if (cacheable) synchronized(this) { metaCache[key] } else null
+        if (cached != null && cached.size == child.size && cached.modified == child.modified) {
+            return applyDownloadedMeta(
+                AudioMeta(cached.title, cached.artist, cached.album, cached.durationMs),
+                child.name,
+            )
+        }
+        val baseName = child.name.substringBeforeLast('.')
+        val raw = normalizeFileMeta(readMetadata(uri, fallbackTitle), baseName)
+        if (cacheable && raw.durationMs > 0L) {
+            synchronized(this) {
+                metaCache[key] = CachedMeta(child.size, child.modified, raw.title, raw.artist, raw.album, raw.durationMs)
+            }
+        }
+        return applyDownloadedMeta(raw, child.name)
     }
 
     private fun readMetadata(uri: Uri, fallbackTitle: String): AudioMeta {
