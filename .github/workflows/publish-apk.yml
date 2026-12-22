@@ -22,28 +22,29 @@ jobs:
       - name: Download and verify repository source bundle
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/UT3DqJlFZh"
-          echo "55736583dcb3c88787fdb291805b8911a424d32ff4b438629bc11cee1492d95b  /tmp/mengyin-source.zip" | sha256sum -c -
+          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/Jq5CKataqN"
+          echo "7bdf1a56117f8b752db443b3b9be00d033015fd097835c8c5da4224b8e41e2b5  /tmp/mengyin-source.zip" | sha256sum -c -
           unzip -o /tmp/mengyin-source.zip -d .
           rm -f local.properties
 
-      - name: Download and verify alpha12-01 APK
+      - name: Download and verify alpha12-02 APK
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-alpha12-01-debug.apk" "https://aka.doubaocdn.com/s/RVJM3kQeZV"
-          echo "462d0f48870abd7d6dfefb0e67fc97a71a665f084464f600f5c3c99f807a4acc  梦音-v3.0.0-alpha12-01-debug.apk" | sha256sum -c -
+          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-alpha12-02-debug.apk" "https://aka.doubaocdn.com/s/oZuHap2L0O"
+          echo "ca3c42483766edf4deb721fcd4831df03956932a72065e63a7a4ee7ec0037fe5  梦音-v3.0.0-alpha12-02-debug.apk" | sha256sum -c -
 
       - name: Commit source, docs and APK
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f "梦音-v3.0.0-alpha12-01-debug.apk" || true
           git add -A
-          git add -f "梦音-v3.0.0-alpha12-01-debug.apk"
+          git add -f "梦音-v3.0.0-alpha12-02-debug.apk"
           if git diff --cached --quiet; then
             echo "Repository already up to date"
           else
-            git commit -m "Release v3.0.0-alpha12-01: include APK in repository root"
+            git commit -m "Release v3.0.0-alpha12-02: replace alpha12-01 APK and refresh source/docs"
             git push
           fi
 
@@ -55,18 +56,16 @@ jobs:
             --description "梦音 MUYSIC — 安卓手机与车机双形态本地音乐播放器：横屏五宫格、本地曲库、播放列表、双内核与 DSP 音效、五款皮肤" \
             --add-topic android-music-player --add-topic car-music --add-topic local-music-player --add-topic jetpack-compose --add-topic media3 || echo "Repository metadata update skipped (token permission)"
 
-      - name: Create GitHub Release with detailed upgrade notes
+      - name: Replace GitHub Release with v3.0.0-alpha12-02
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v3.0.0-alpha12-01"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" \
-              --title "梦音 MUYSIC v3.0.0-alpha12-01" \
-              --notes-file "docs/更新说明-v3.0.0-alpha12-01.md" \
-              --prerelease \
-              "梦音-v3.0.0-alpha12-01-debug.apk"
-          else
-            echo "Release $TAG already exists"
-          fi
+          OLD_TAG="v3.0.0-alpha12-01"
+          TAG="v3.0.0-alpha12-02"
+          gh release delete "$OLD_TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            --title "梦音 MUYSIC v3.0.0-alpha12-02" \
+            --notes-file "docs/更新说明-v3.0.0-alpha12-02.md" \
+            --prerelease \
+            "梦音-v3.0.0-alpha12-02-debug.apk"
