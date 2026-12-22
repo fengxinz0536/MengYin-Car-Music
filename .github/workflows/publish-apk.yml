@@ -22,29 +22,36 @@ jobs:
       - name: Download and verify repository source bundle
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/Jq5CKataqN"
-          echo "7bdf1a56117f8b752db443b3b9be00d033015fd097835c8c5da4224b8e41e2b5  /tmp/mengyin-source.zip" | sha256sum -c -
+          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/T1vQCUO0f0"
+          echo "a1342f033a1f4ffbd49ba7250e0b1f7b398f9b19fa33a913b25923d087484222  /tmp/mengyin-source.zip" | sha256sum -c -
           unzip -o /tmp/mengyin-source.zip -d .
           rm -f local.properties
 
-      - name: Download and verify alpha12-02 APK
+      - name: Download and verify arm64-v8a release APK
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-alpha12-02-debug.apk" "https://aka.doubaocdn.com/s/oZuHap2L0O"
-          echo "ca3c42483766edf4deb721fcd4831df03956932a72065e63a7a4ee7ec0037fe5  梦音-v3.0.0-alpha12-02-debug.apk" | sha256sum -c -
+          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-arm64-v8a-release.apk" "https://aka.doubaocdn.com/s/BoobWYpc3t"
+          echo "8ae5b5e0dc1f11aa30ea8ca72340f20ea6b9d2d67fca2e34345c6f4405c70e94  梦音-v3.0.0-arm64-v8a-release.apk" | sha256sum -c -
 
-      - name: Commit source, docs and APK
+      - name: Download and verify armeabi-v7a release APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-armeabi-v7a-release.apk" "https://aka.doubaocdn.com/s/9ytBZnM647"
+          echo "270d134e02a72fa24bbc0a83cbed4406d2d585bfc6f7571641bff1692d2cbec3  梦音-v3.0.0-armeabi-v7a-release.apk" | sha256sum -c -
+
+      - name: Commit source, docs and APKs
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f "梦音-v3.0.0-alpha12-02-debug.apk" || true
           git rm -f "梦音-v3.0.0-alpha12-01-debug.apk" || true
           git add -A
-          git add -f "梦音-v3.0.0-alpha12-02-debug.apk"
+          git add -f "梦音-v3.0.0-arm64-v8a-release.apk" "梦音-v3.0.0-armeabi-v7a-release.apk"
           if git diff --cached --quiet; then
             echo "Repository already up to date"
           else
-            git commit -m "Release v3.0.0-alpha12-02: replace alpha12-01 APK and refresh source/docs"
+            git commit -m "Release v3.0.0: signed dual-ABI APKs, stable docs and source"
             git push
           fi
 
@@ -56,16 +63,17 @@ jobs:
             --description "梦音 MUYSIC — 安卓手机与车机双形态本地音乐播放器：横屏五宫格、本地曲库、播放列表、双内核与 DSP 音效、五款皮肤" \
             --add-topic android-music-player --add-topic car-music --add-topic local-music-player --add-topic jetpack-compose --add-topic media3 || echo "Repository metadata update skipped (token permission)"
 
-      - name: Replace GitHub Release with v3.0.0-alpha12-02
+      - name: Replace GitHub Release with v3.0.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          OLD_TAG="v3.0.0-alpha12-01"
-          TAG="v3.0.0-alpha12-02"
+          OLD_TAG="v3.0.0-alpha12-02"
+          TAG="v3.0.0"
           gh release delete "$OLD_TAG" --yes --cleanup-tag || true
           gh release create "$TAG" \
-            --title "梦音 MUYSIC v3.0.0-alpha12-02" \
-            --notes-file "docs/更新说明-v3.0.0-alpha12-02.md" \
-            --prerelease \
-            "梦音-v3.0.0-alpha12-02-debug.apk"
+            --title "梦音 MUYSIC v3.0.0 正式版" \
+            --notes-file "docs/更新说明-v3.0.0.md" \
+            --latest \
+            "梦音-v3.0.0-arm64-v8a-release.apk" \
+            "梦音-v3.0.0-armeabi-v7a-release.apk"
