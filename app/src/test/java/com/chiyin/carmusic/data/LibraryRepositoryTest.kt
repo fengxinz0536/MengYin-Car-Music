@@ -29,6 +29,21 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun durationFilterOnlyKeepsSongsLongerThanSixtySeconds() {
+        assertFalse(LibraryRepository.isLongEnough(0L))
+        assertFalse(LibraryRepository.isLongEnough(1_000L))
+        assertFalse(LibraryRepository.isLongEnough(60_000L))
+        assertTrue(LibraryRepository.isLongEnough(60_001L))
+        assertTrue(LibraryRepository.isLongEnough(215_000L))
+    }
+
+    @Test
+    fun downloadedMetaKeyNormalizesDirectoryAndCase() {
+        assertEquals("杨羊烊 - 烂奇迹.mp3", DownloadedTrackMeta.normalizeKey("/storage/emulated/0/Music/杨羊烊 - 烂奇迹.MP3"))
+        assertEquals("a.mp3", DownloadedTrackMeta.normalizeKey("A.MP3"))
+    }
+
+    @Test
     fun folderTrackIdIsStableNegativeAndDistinct() {
         val first = LibraryRepository.folderTrackId("content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fa.mp3")
         val again = LibraryRepository.folderTrackId("content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fa.mp3")

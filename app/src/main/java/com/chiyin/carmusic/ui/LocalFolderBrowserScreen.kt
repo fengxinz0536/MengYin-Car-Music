@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.chiyin.carmusic.R
 import com.chiyin.carmusic.data.LibraryRepository
 import com.chiyin.carmusic.playback.PlayerViewModel
+import com.chiyin.carmusic.ui.theme.AppButtonShape
 import com.chiyin.carmusic.ui.theme.MengYinTheme
 import com.chiyin.carmusic.ui.theme.mengYinBackground
 
@@ -178,8 +179,8 @@ fun LocalFolderBrowserScreen(
                 Box(
                     modifier = Modifier
                         .padding(end = 4.dp)
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .size(34.dp)
+                        .clip(AppButtonShape)
                         .clickable(
                             enabled = !picked,
                             role = Role.Button,
@@ -197,11 +198,11 @@ fun LocalFolderBrowserScreen(
                 Box {
                     Box(
                         modifier = Modifier
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .height(34.dp)
+                            .clip(AppButtonShape)
                             .background(colors.surface)
                             .clickable(enabled = !picked) { menuOpen = true }
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -276,11 +277,11 @@ fun LocalFolderBrowserScreen(
                     Box(
                         modifier = Modifier
                             .padding(top = 18.dp)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .height(36.dp)
+                            .clip(AppButtonShape)
                             .background(colors.accent)
                             .clickable(onClick = onPickSystemFolder)
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

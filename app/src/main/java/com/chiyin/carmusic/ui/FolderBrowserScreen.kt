@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.chiyin.carmusic.R
 import com.chiyin.carmusic.data.LibraryRepository
 import com.chiyin.carmusic.playback.PlayerViewModel
+import com.chiyin.carmusic.ui.theme.AppButtonShape
 import com.chiyin.carmusic.ui.theme.MengYinTheme
 import com.chiyin.carmusic.ui.theme.mengYinBackground
 import kotlinx.coroutines.launch
@@ -133,8 +134,8 @@ fun FolderBrowserScreen(
             if (onPickLocation != null) {
                 Box(
                     modifier = Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .height(34.dp)
+                        .clip(AppButtonShape)
                         .clickable(enabled = !picked, onClick = onPickLocation)
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,

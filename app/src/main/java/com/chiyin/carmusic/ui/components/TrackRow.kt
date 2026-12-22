@@ -31,6 +31,8 @@ fun TrackRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showCover: Boolean = true,
+    allowOnlineCover: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = MengYinTheme.colors
     Column(modifier.fillMaxWidth()) {
@@ -43,7 +45,7 @@ fun TrackRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showCover) {
-                TrackCoverRounded(track, 48.dp)
+                TrackCoverRounded(track, 48.dp, allowOnline = allowOnlineCover)
                 Box(Modifier.size(12.dp))
             } else {
                 Text(
@@ -77,6 +79,11 @@ fun TrackRow(
                 maxLines = 1,
                 modifier = Modifier.padding(start = 8.dp),
             )
+            if (trailing != null) {
+                Box(Modifier.padding(start = 4.dp), contentAlignment = Alignment.Center) {
+                    trailing()
+                }
+            }
         }
         Box(
             Modifier

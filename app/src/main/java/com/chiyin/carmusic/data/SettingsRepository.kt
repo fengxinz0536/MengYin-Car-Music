@@ -103,6 +103,12 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it.remove(musicFoldersKey) }
     }
 
+    suspend fun removeMusicFolder(uri: String) {
+        context.dataStore.edit { prefs ->
+            prefs[musicFoldersKey] = prefs[musicFoldersKey].orEmpty().filterNot { it == uri }.toSet()
+        }
+    }
+
     suspend fun savePlaybackState(json: String) {
         context.dataStore.edit { it[playbackStateKey] = json }
     }

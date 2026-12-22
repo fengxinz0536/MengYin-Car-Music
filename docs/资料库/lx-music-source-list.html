@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>洛雪音乐源 · 一键复制清单</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel-2:#1c222b; --line:#2b333d;
+    --txt:#e6edf3; --txt-2:#9aa7b4; --txt-3:#6e7b8a;
+    --ok:#3fb950; --ok-bg:rgba(63,185,80,.13);
+    --warn:#d29922; --warn-bg:rgba(210,153,34,.13);
+    --fail:#f85149; --fail-bg:rgba(248,81,73,.13);
+    --unknown:#8b949e; --unknown-bg:rgba(139,148,158,.13);
+    --accent:#58a6ff; --accent-bg:rgba(88,166,255,.12);
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(1200px 600px at 15% -10%,#1b2735 0%,transparent 55%),var(--bg);
+    color:var(--txt); line-height:1.6; padding:32px 20px 60px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header{margin-bottom:26px}
+  h1{font-size:27px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:11px}
+  h1 .dot{width:11px;height:11px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px var(--ok-bg)}
+  .sub{color:var(--txt-2);font-size:13.5px;margin-top:8px}
+  .sub code{background:var(--panel-2);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:12px;color:var(--accent)}
+  .meta{margin-top:6px;color:var(--txt-3);font-size:12px}
+
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:24px 0}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px 16px}
+  .stat .n{font-size:26px;font-weight:700;line-height:1}
+  .stat .l{font-size:12px;color:var(--txt-2);margin-top:7px}
+  .stat.ok .n{color:var(--ok)} .stat.warn .n{color:var(--warn)}
+  .stat.fail .n{color:var(--fail)} .stat.unknown .n{color:var(--unknown)}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
+  .search{flex:1;min-width:200px;position:relative}
+  .search input{
+    width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:10px 14px 10px 38px;color:var(--txt);font-size:14px;outline:none;
+  }
+  .search input:focus{border-color:var(--accent)}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--txt-3)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{
+    background:var(--panel);border:1px solid var(--line);color:var(--txt-2);
+    padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s;
+  }
+  .tab:hover{border-color:var(--txt-3);color:var(--txt)}
+  .tab.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .btn-all{
+    background:var(--ok);color:#06210d;border:none;border-radius:9px;padding:9px 16px;
+    font-size:13px;font-weight:700;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .btn-all:hover{filter:brightness(1.08)}
+  .btn-all:active{transform:translateY(1px)}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 18px;transition:.15s;
+  }
+  .card:hover{border-color:#3a444f;transform:translateY(-1px)}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:13px}
+  .name{font-size:15.5px;font-weight:650}
+  .alias{font-size:12px;color:var(--txt-3);margin-top:2px}
+  .badge{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
+  .badge.ok{color:var(--ok);background:var(--ok-bg)}
+  .badge.warn{color:var(--warn);background:var(--warn-bg)}
+  .badge.fail{color:var(--fail);background:var(--fail-bg)}
+  .badge.unknown{color:var(--unknown);background:var(--unknown-bg)}
+  .note{font-size:11.5px;color:var(--txt-3);margin:-6px 0 12px}
+
+  .link-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .tag{font-size:11px;color:var(--txt-3);width:34px;flex:none}
+  .url{
+    flex:1;min-width:0;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;
+    padding:7px 10px;font-size:11.5px;color:var(--txt-2);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .copy{
+    flex:none;background:var(--panel-2);border:1px solid var(--line);color:var(--txt-2);
+    border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer;transition:.15s;
+    display:flex;align-items:center;gap:5px;
+  }
+  .copy:hover{border-color:var(--accent);color:var(--accent)}
+  .copy.done{color:var(--ok);border-color:var(--ok);background:var(--ok-bg)}
+
+  .section-title{font-size:13px;color:var(--txt-3);text-transform:uppercase;letter-spacing:1px;margin:30px 0 14px;font-weight:600}
+  footer{margin-top:36px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
+  footer h3{font-size:14px;margin-bottom:10px}
+  footer ol,footer ul{margin-left:20px;font-size:13px;color:var(--txt-2)}
+  footer li{margin:5px 0}
+  footer .warnline{color:var(--warn);font-size:12.5px;margin-top:12px}
+  .proxy{color:var(--accent);font-family:ui-monospace,Consolas,monospace}
+
+  #toast{
+    position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:#238636;color:#fff;padding:11px 22px;border-radius:10px;font-size:14px;font-weight:600;
+    opacity:0;pointer-events:none;transition:.25s;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:99;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .empty{text-align:center;color:var(--txt-3);padding:50px 0;font-size:14px;display:none}
+
+  @media(max-width:760px){
+    .grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .btn-all{width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="dot"></span>洛雪音乐源 · 一键复制清单</h1>
+    <div class="sub">仓库 <code>pdone/lx-music-source</code> · 共 18 个音源，按实测状态分类</div>
+    <div class="meta">链接可达性为本地实测；音源取链状态来自仓库每日健康检测（2026-12-20 10:27）</div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="n">18</div><div class="l">音源总数</div></div>
+    <div class="stat ok"><div class="n">14</div><div class="l">可用</div></div>
+    <div class="stat warn"><div class="n">2</div><div class="l">异常</div></div>
+    <div class="stat fail"><div class="n">1</div><div class="l">失效</div></div>
+    <div class="stat unknown"><div class="n">1</div><div class="l">未验证</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+      <input id="search" type="text" placeholder="搜索音源名称…">
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-f="all">全部</button>
+      <button class="tab" data-f="ok">可用</button>
+      <button class="tab" data-f="warn">异常</button>
+      <button class="tab" data-f="fail">失效</button>
+      <button class="tab" data-f="unknown">未验证</button>
+    </div>
+    <button class="btn-all" id="copyAll">复制全部可用链接</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">没有匹配的音源</div>
+
+  <div class="section-title">导入说明</div>
+  <footer>
+    <h3>如何在洛雪音乐中导入</h3>
+    <ol>
+      <li>打开洛雪音乐 → 设置 → 自定义源管理 → 在线导入</li>
+      <li>粘贴下方音源的「原始」或「加速」链接，确认导入</li>
+      <li>在音源管理中启用该源即可搜歌</li>
+    </ol>
+    <ul>
+      <li>能流畅访问 GitHub 时用<span style="color:var(--txt)"> 原始链接</span>；受限时改用<span style="color:var(--txt)"> 加速链接</span>。</li>
+      <li>加速站点失效时，把 <span class="proxy">gh-proxy.org</span> 替换为：gh.llkk.cc / github.moeyy.xyz / ghproxy.cn / ghp.ci / ghproxy.net。</li>
+    </ul>
+    <div class="warnline">⚠️ 标记为「异常 / 失效」的音源即使导入也搜不到歌，不建议添加。「未验证」的音源链接可下载但实际取链未确认。</div>
+  </footer>
+</div>
+
+<div id="toast">已复制到剪贴板</div>
+
+<script>
+var RAW = 'https://raw.githubusercontent.com/pdone/lx-music-source/main/';
+var PROXY = 'https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/';
+var sources = [
+  {slug:'changqing',   name:'ChangQing',  alias:'长青SVIP音源',        status:'ok'},
+  {slug:'doubao',      name:'DouBao',     alias:'豆包定制聚合音源',    status:'ok'},
+  {slug:'feichangdao', name:'FeiChangDao',alias:'非常刀',              status:'ok'},
+  {slug:'fish',        name:'Fish',       alias:'fish_music',          status:'ok'},
+  {slug:'helloworld',  name:'HelloWorld', alias:'Hello World',         status:'ok'},
+  {slug:'huanyin',     name:'HuanYin',    alias:'幻音音源',            status:'ok'},
+  {slug:'hyw',         name:'HYW',        alias:'HYWmusic 公益版',     status:'ok'},
+  {slug:'jiexiang',    name:'JieXiang',   alias:'杰翔聚合音源',        status:'ok'},
+  {slug:'juhe',        name:'JuheApi',    alias:'聚合API接口',         status:'ok'},
+  {slug:'qdy',         name:'QDY',        alias:'QDY 音源',            status:'ok'},
+  {slug:'qingliang',   name:'QingLiang',  alias:'轻量音源',            status:'ok'},
+  {slug:'suyin',       name:'SuYin',      alias:'溯音音源',            status:'ok'},
+  {slug:'xinghai',     name:'XingHai',    alias:'星海音乐源',          status:'ok'},
+  {slug:'xinglan',     name:'XingLan',    alias:'星澜聚合音源',        status:'ok'},
+  {slug:'flower',      name:'Flower',     alias:'野花音源',            status:'warn', note:'脚本可下载，但实际取链异常'},
+  {slug:'grass',       name:'Grass',      alias:'野草音源',            status:'warn', note:'脚本可下载，但实际取链异常'},
+  {slug:'huibq',       name:'Huibq',      alias:'Huibq 音源',          status:'fail', note:'上游域名 api.huibq.com 解析失败'},
+  {slug:'yuningxi',    name:'YuNingXi',   alias:'lx-玉宁熙-Pro',        status:'unknown', note:'链接可下载，取链未纳入每日检测'}
+];
+var label = {ok:'可用', warn:'异常', fail:'失效', unknown:'未验证'};
+var grid = document.getElementById('grid');
+var emptyEl = document.getElementById('empty');
+var filter = 'all', keyword = '';
+var toast = document.getElementById('toast');
+var toastTimer;
+
+function showToast(msg){
+  toast.textContent = msg || '已复制到剪贴板';
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 1600);
+}
+function copyText(text, btn){
+  function done(){
+    if(btn){
+      var old = btn.innerHTML;
+      btn.classList.add('done');
+      btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>已复制';
+      setTimeout(function(){ btn.classList.remove('done'); btn.innerHTML = old; }, 1600);
+    }
+    showToast('已复制到剪贴板');
+  }
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(text, done); });
+  } else { fallback(text, done); }
+}
+function fallback(text, done){
+  var ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ showToast('复制失败，请手动选择链接'); }
+  document.body.removeChild(ta);
+}
+function render(){
+  var list = sources.filter(function(s){
+    var fOk = filter === 'all' || s.status === filter;
+    var kOk = !keyword || (s.name + s.alias + s.slug).toLowerCase().indexOf(keyword) >= 0;
+    return fOk && kOk;
+  });
+  grid.innerHTML = '';
+  list.forEach(function(s){
+    var raw = RAW + s.slug + '/latest.js';
+    var pro = PROXY + s.slug + '/latest.js';
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<div class="card-head">' +
+        '<div><div class="name">' + s.name + '</div><div class="alias">' + s.alias + '</div></div>' +
+        '<span class="badge ' + s.status + '">' + label[s.status] + '</span>' +
+      '</div>' +
+      (s.note ? '<div class="note">' + s.note + '</div>' : '') +
+      '<div class="link-row"><span class="tag">原始</span><span class="url" title="' + raw + '">' + raw + '</span>' +
+        '<button class="copy" data-txt="' + raw + '">复制</button></div>' +
+      '<div class="link-row"><span class="tag">加速</span><span class="url" title="' + pro + '">' + pro + '</span>' +
+        '<button class="copy" data-txt="' + pro + '">复制</button></div>';
+    grid.appendChild(card);
+  });
+  emptyEl.style.display = list.length ? 'none' : 'block';
+  grid.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click', function(){ copyText(b.getAttribute('data-txt'), b); });
+  });
+}
+document.getElementById('tabs').addEventListener('click', function(e){
+  if(!e.target.classList.contains('tab')) return;
+  this.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+  e.target.classList.add('active');
+  filter = e.target.getAttribute('data-f');
+  render();
+});
+document.getElementById('search').addEventListener('input', function(e){
+  keyword = e.target.value.trim().toLowerCase(); render();
+});
+document.getElementById('copyAll').addEventListener('click', function(){
+  var links = sources.filter(function(s){ return s.status === 'ok'; })
+                     .map(function(s){ return RAW + s.slug + '/latest.js'; });
+  copyText(links.join('\n'), this);
+});
+render();
+</script>
+</body>
+</html>

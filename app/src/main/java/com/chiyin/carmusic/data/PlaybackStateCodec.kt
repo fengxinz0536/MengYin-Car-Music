@@ -24,6 +24,10 @@ object PlaybackStateCodec {
                 put("sourceName", track.sourceName ?: JSONObject.NULL)
                 put("lyricsUri", track.lyricsUri ?: JSONObject.NULL)
                 put("coverUri", track.coverUri ?: JSONObject.NULL)
+                put("sourceId", track.sourceId ?: JSONObject.NULL)
+                put("sourceKey", track.sourceKey ?: JSONObject.NULL)
+                put("sourceInfoJson", track.sourceInfoJson ?: JSONObject.NULL)
+                put("artworkUrl", track.artworkUrl ?: JSONObject.NULL)
             })
         }
         JSONObject().apply {
@@ -57,6 +61,10 @@ object PlaybackStateCodec {
                         sourceName = item.optNullableString("sourceName"),
                         lyricsUri = item.optNullableString("lyricsUri"),
                         coverUri = item.optNullableString("coverUri"),
+                        sourceId = item.optNullableString("sourceId"),
+                        sourceKey = item.optNullableString("sourceKey"),
+                        sourceInfoJson = item.optNullableString("sourceInfoJson"),
+                        artworkUrl = item.optNullableString("artworkUrl"),
                     )
                 )
             }

@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
+import com.chiyin.carmusic.source.SourceCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -191,9 +192,24 @@ object ArtworkRepository {
             }
         }
 
-        // 5. 仅在正在播放场景按需联网匹配封面，避免歌曲列表为每首歌同时发起请求
-        if (bitmap == null && allowOnline && !track.isOnline) {
-            val fetched = OnlineMediaRepository.fetchCover(context, track)
+        // 4.1 在线自定义源封面缓存（由播放链路按源 pic 解析后写入应用私有目录）
+        if (bitmap == null && track.isOnline) {
+            val cachedSource = SourceCache.readCover(context, track)
+            if (cachedSource != null) {
+                bitmap = decodeSampled(cachedSource, MAX_EDGE)
+            }
+        }
+
+        // 5. 仅在正在播放/迷你播放器场景按需联网匹配封面，避免列表为每首歌同时发起请求。
+        if (bitmap == null && allowOnline) {
+            val fetched = if (track.isOnline) {
+                // 在线曲目：优先搜索接口封面，其次按歌名+歌手匹配，并写回源缓存供列表复用。
+                OnlineMediaRepository.fetchCover(context, track)?.also { bytes ->
+                    runCatching { SourceCache.writeCover(context, track, bytes) }
+                }
+            } else {
+                OnlineMediaRepository.fetchCover(context, track)
+            }
             if (fetched != null) {
                 bitmap = decodeSampled(fetched, MAX_EDGE)
             }

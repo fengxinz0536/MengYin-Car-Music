@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.ui.landscape
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,8 +34,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +89,7 @@ import androidx.media3.common.Player
 import com.chiyin.carmusic.R
 import com.chiyin.carmusic.data.ArtworkRepository
 import com.chiyin.carmusic.data.Track
+import com.chiyin.carmusic.playback.FolderCollection
 import com.chiyin.carmusic.playback.PlayerUiState
 import com.chiyin.carmusic.ui.components.BrandMark
 import com.chiyin.carmusic.ui.components.CircleIconButton
@@ -93,6 +98,7 @@ import com.chiyin.carmusic.ui.components.PlayPauseButton
 import com.chiyin.carmusic.ui.components.TrackCoverRounded
 import com.chiyin.carmusic.ui.components.VinylRecord
 import com.chiyin.carmusic.ui.portrait.PortraitTab
+import com.chiyin.carmusic.ui.theme.AppButtonShape
 import com.chiyin.carmusic.ui.theme.MengYinTheme
 import com.chiyin.carmusic.ui.theme.Skin
 import com.chiyin.carmusic.util.LyricLine
@@ -239,6 +245,7 @@ internal fun LandscapeTopBar(
     val onAccent = palette?.onAccent ?: colors.onAccent
     val hairline = palette?.divider ?: colors.divider
     val activePill = accent.copy(alpha = if (palette != null) 0.20f else 0.10f)
+    val brandName = stringResource(R.string.brand_name)
 
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -248,16 +255,16 @@ internal fun LandscapeTopBar(
             // 品牌区：在资料库页面点按可回到正在播放；在播放页作为当前所在页标识。
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(AppButtonShape)
                     .clickable(
                         enabled = selected != PortraitTab.PLAYBACK,
                         role = Role.Button,
                         onClickLabel = "返回正在播放",
                     ) { onSelect(PortraitTab.PLAYBACK) }
                     .semantics(mergeDescendants = true) {
-                        if (selected != PortraitTab.PLAYBACK) contentDescription = "梦音MUYSIC，返回正在播放"
+                        if (selected != PortraitTab.PLAYBACK) contentDescription = "$brandName，返回正在播放"
                     }
-                    .padding(start = 2.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = 2.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val brandMarkColor = palette?.brandMark ?: when (skin) {
@@ -269,11 +276,11 @@ internal fun LandscapeTopBar(
                     alpha = 0.5f,
                     height = if (showLabels) 24.dp else 20.dp,
                     modifier = Modifier.semantics {
-                        if (selected == PortraitTab.PLAYBACK) contentDescription = "梦音MUYSIC"
+                        if (selected == PortraitTab.PLAYBACK) contentDescription = brandName
                     },
                 )
                 Text(
-                    text = "梦音MUYSIC",
+                    text = brandName,
                     color = primaryText,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
@@ -296,8 +303,8 @@ internal fun LandscapeTopBar(
                     val active = item == selected
                     Row(
                         modifier = Modifier
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .height(30.dp)
+                            .clip(AppButtonShape)
                             .background(if (active) activePill else Color.Transparent)
                             .clickable(role = Role.Button) { onSelect(item) }
                             .semantics { this.selected = active }
@@ -772,14 +779,14 @@ private fun RightPaneTab(
         maxLines = 1,
         softWrap = false,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(AppButtonShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(
                 start = if (first) 0.dp else if (compact) 8.dp else 10.dp,
                 end = if (compact) 8.dp else 10.dp,
-                top = if (compact) 5.dp else 6.dp,
-                bottom = if (compact) 5.dp else 6.dp,
+                top = if (compact) 4.dp else 5.dp,
+                bottom = if (compact) 4.dp else 5.dp,
             ),
     )
 }
@@ -793,8 +800,21 @@ internal fun LandscapeQueuePanel(
     compact: Boolean,
     tablet: Boolean,
     onPlayQueueIndex: (Int) -> Unit,
+    onRemoveQueueIndex: (Int) -> Unit = {},
+    localTracks: List<Track> = emptyList(),
+    folderCollections: List<FolderCollection> = emptyList(),
+    onAddTracksToQueue: (List<Track>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    if (showAddDialog) {
+        AddLocalMusicDialog(
+            tracks = localTracks,
+            folderCollections = folderCollections,
+            onAdd = onAddTracksToQueue,
+            onDismiss = { showAddDialog = false },
+        )
+    }
     if (queue.isEmpty()) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -812,12 +832,29 @@ internal fun LandscapeQueuePanel(
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    text = "从歌曲或文件夹点一首歌，这里会显示整张播放队列",
+                    text = "从歌曲或文件夹点一首歌，或添加本地音乐到播放列表",
                     color = palette.textTertiary,
                     fontSize = if (compact) 11.sp else 13.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 4.dp, start = 24.dp, end = 24.dp),
                 )
+                if (localTracks.isNotEmpty() || folderCollections.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 10.dp)
+                            .clip(AppButtonShape)
+                            .background(palette.accent)
+                            .clickable(role = Role.Button) { showAddDialog = true }
+                            .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 7.dp),
+                    ) {
+                        Text(
+                            text = "＋ 添加本地音乐",
+                            color = palette.onAccent,
+                            fontSize = if (compact) 12.sp else 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
         }
         return
@@ -849,6 +886,23 @@ internal fun LandscapeQueuePanel(
                 maxLines = 1,
                 softWrap = false,
             )
+            if (localTracks.isNotEmpty() || folderCollections.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(if (compact) 24.dp else 28.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClickLabel = "添加本地音乐到播放列表") { showAddDialog = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = "添加本地音乐到播放列表",
+                        tint = palette.accent,
+                        modifier = Modifier.size(if (compact) 14.dp else 16.dp),
+                    )
+                }
+            }
         }
         LazyColumn(
             state = listState,
@@ -858,7 +912,7 @@ internal fun LandscapeQueuePanel(
         ) {
             itemsIndexed(queue, key = { index, track -> "${track.id}-$index" }) { index, track ->
                 val active = index == currentIndex
-                val shape = RoundedCornerShape(10.dp)
+                val shape = AppButtonShape
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -919,10 +973,113 @@ internal fun LandscapeQueuePanel(
                         softWrap = false,
                         modifier = Modifier.padding(start = 8.dp),
                     )
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 2.dp)
+                            .size(if (compact) 24.dp else 28.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "从播放列表移除${track.title}") {
+                                onRemoveQueueIndex(index)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = "从播放列表移除${track.title}",
+                            tint = palette.textTertiary,
+                            modifier = Modifier.size(if (compact) 12.dp else 14.dp),
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AddLocalMusicDialog(
+    tracks: List<Track>,
+    folderCollections: List<FolderCollection>,
+    onAdd: (List<Track>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MengYinTheme.colors
+    val localOnly = remember(tracks) { tracks.filter { it.id >= 0L } }
+    val options = remember(tracks, folderCollections, localOnly) {
+        buildList {
+            if (tracks.isNotEmpty()) add("全部本地歌曲" to tracks)
+            if (localOnly.isNotEmpty() && localOnly.size != tracks.size) add("仅本机扫描歌曲" to localOnly)
+            folderCollections.forEach { folder ->
+                if (folder.tracks.isNotEmpty()) add(folder.name to folder.tracks)
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = "添加本地音乐到播放列表",
+                color = colors.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    text = "选择要批量加入当前播放列表的本地来源，已在列表里的歌曲会自动跳过，不会移动或复制音乐文件。",
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                if (options.isEmpty()) {
+                    Text("还没有可添加的本地歌曲", color = colors.textTertiary, fontSize = 13.sp)
+                }
+                options.forEach { (label, list) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(AppButtonShape)
+                            .clickable(role = Role.Button) {
+                                onAdd(list)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_queue),
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = label,
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        )
+                        Text(
+                            text = "${list.size} 首",
+                            color = colors.textTertiary,
+                            fontSize = 12.sp,
+                            softWrap = false,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("关闭", color = colors.textSecondary)
+            }
+        },
+    )
 }
 
 /* -------------------------------------------------------------------------- */

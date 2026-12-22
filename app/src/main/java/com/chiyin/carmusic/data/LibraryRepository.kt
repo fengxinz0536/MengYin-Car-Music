@@ -91,7 +91,7 @@ class LibraryRepository(private val context: Context) {
         } catch (_: Throwable) {
             emptyList()
         }
-        storeTracks + directTracks
+        filterLibraryTracks(storeTracks + directTracks)
     }
 
     private fun queryMediaStore(): List<Track> {
@@ -111,7 +111,7 @@ class LibraryRepository(private val context: Context) {
         )
         baseProjection.add(MediaStore.Audio.Media.DATA)
 
-        val selection = "${MediaStore.Audio.Media.DURATION} > 1000 AND ${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val selection = "${MediaStore.Audio.Media.DURATION} > $MIN_LOCAL_DURATION_MS AND ${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val sort = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
 
         return try {
@@ -272,10 +272,10 @@ class LibraryRepository(private val context: Context) {
             .sortedBy { it.name.lowercase() }
         for (file in sorted) {
             currentCoroutineContext().ensureActive()
-            buildDirectTrack(file, folderName, lyricsByBase, coversByBase, coverEntry, skipShort = false)?.let { out.add(it) }
+            buildDirectTrack(file, folderName, lyricsByBase, coversByBase, coverEntry, skipShort = true)?.let { out.add(it) }
         }
         saveMetaCache()
-        out
+        filterLibraryTracks(out)
     }
 
     /** 直接在文件系统层扫描内置存储与 U 盘，并使用持久化元数据缓存降低二次启动耗时。 */
@@ -359,8 +359,8 @@ class LibraryRepository(private val context: Context) {
         val baseName = file.name.substringBeforeLast('.')
         val fallbackTitle = baseName.ifBlank { file.name }
         val meta = readCachedMeta(file, fallbackTitle)
-        // 滤镜、按键音、提示音等超短音频不是歌曲；时长未知时保留，避免误伤元数据读取失败的文件。
-        if (skipShort && meta.durationMs in 1L until MIN_DIRECT_MUSIC_DURATION_MS) return null
+        // 本地曲库只保留时长大于 60 秒的歌曲，短视频配乐、提示音等直接忽略。
+        if (skipShort && !isLongEnough(meta.durationMs)) return null
         val base = baseName.lowercase()
         val lyric = lookupSidecarFile(lyricsByBase, base, meta)
         val cover = lookupSidecarFile(coversByBase, base, meta) ?: coverEntry
@@ -377,6 +377,77 @@ class LibraryRepository(private val context: Context) {
             sourceName = label,
             lyricsUri = lyric?.let { Uri.fromFile(it).toString() },
             coverUri = cover?.let { Uri.fromFile(it).toString() },
+        )
+    }
+
+    /* ----------------------------- 隐藏曲目与下载元数据 ----------------------------- */
+
+    private val hiddenPrefs by lazy {
+        context.applicationContext.getSharedPreferences("moyin_library_hidden", Context.MODE_PRIVATE)
+    }
+    private val hiddenLock = Any()
+
+    /** 曲目在本地列表中的稳定标识：优先文件路径，其次内容 URI。 */
+    fun libraryKey(track: Track): String =
+        track.path?.takeIf { it.isNotBlank() } ?: track.uri.toString()
+
+    fun hiddenKeys(): Set<String> = synchronized(hiddenLock) {
+        hiddenPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()
+    }
+
+    fun isHidden(track: Track): Boolean = libraryKey(track) in hiddenKeys()
+
+    /** 仅把曲目从应用列表隐藏（写持久化集合），不会删除任何本地音频文件。 */
+    fun hideTrack(track: Track) {
+        hideTracks(listOf(track))
+    }
+
+    /** 批量隐藏曲目（关闭“全部/本地”来源时使用），不会删除任何本地音频文件。 */
+    fun hideTracks(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        synchronized(hiddenLock) {
+            val set = hiddenKeys().toMutableSet()
+            tracks.forEach { set.add(libraryKey(it)) }
+            hiddenPrefs.edit().putStringSet("keys", set).apply()
+        }
+    }
+
+    private fun filterLibraryTracks(tracks: List<Track>): List<Track> {
+        val hidden = hiddenKeys()
+        return tracks.filter { isLongEnough(it.durationMs) && libraryKey(it) !in hidden }
+    }
+
+    @Volatile
+    private var downloadedMetaLoaded = false
+    private var downloadedMetaMap: Map<String, DownloadedTrackMeta.Meta> = emptyMap()
+    private val downloadedMetaLock = Any()
+
+    fun invalidateDownloadedTrackMeta() {
+        synchronized(downloadedMetaLock) {
+            downloadedMetaLoaded = false
+            downloadedMetaMap = emptyMap()
+        }
+    }
+
+    private fun downloadedMeta(fileName: String?): DownloadedTrackMeta.Meta? {
+        if (fileName.isNullOrBlank()) return null
+        synchronized(downloadedMetaLock) {
+            if (!downloadedMetaLoaded) {
+                downloadedMetaMap = runCatching { DownloadedTrackMeta.loadAll(context) }
+                    .getOrDefault(emptyMap())
+                downloadedMetaLoaded = true
+            }
+            return downloadedMetaMap[DownloadedTrackMeta.normalizeKey(fileName)]
+        }
+    }
+
+    /** 下载时记录了正确的歌手/歌名时，覆盖文件内可能颠倒的 ID3 标签。 */
+    private fun applyDownloadedMeta(meta: AudioMeta, fileName: String?): AudioMeta {
+        val fixed = downloadedMeta(fileName) ?: return meta
+        return meta.copy(
+            title = fixed.title,
+            artist = fixed.artist,
+            album = fixed.album ?: meta.album,
         )
     }
 
@@ -443,14 +514,17 @@ class LibraryRepository(private val context: Context) {
         val modified = file.lastModified()
         val cached = synchronized(this) { metaCache[key] }
         if (cached != null && cached.size == size && cached.modified == modified) {
-            return AudioMeta(cached.title, cached.artist, cached.album, cached.durationMs)
+            return applyDownloadedMeta(
+                AudioMeta(cached.title, cached.artist, cached.album, cached.durationMs),
+                file.name,
+            )
         }
         val baseName = file.name.substringBeforeLast('.')
         val meta = normalizeFileMeta(readFileMetadata(file, fallbackTitle), baseName)
         synchronized(this) {
             metaCache[key] = CachedMeta(size, modified, meta.title, meta.artist, meta.album, meta.durationMs)
         }
-        return meta
+        return applyDownloadedMeta(meta, file.name)
     }
 
     private fun libraryCacheFile(): File = File(context.filesDir, "library_cache.json")
@@ -460,7 +534,7 @@ class LibraryRepository(private val context: Context) {
             val file = libraryCacheFile()
             if (!file.isFile || file.length() <= 0L) return@runCatching emptyList()
             decodeTracks(JSONArray(file.readText(Charsets.UTF_8)))
-        }.getOrDefault(emptyList())
+        }.getOrDefault(emptyList()).let { filterLibraryTracks(it) }
     }
 
     suspend fun saveCachedLibrary(tracks: List<Track>) = withContext(Dispatchers.IO) {
@@ -671,10 +745,12 @@ class LibraryRepository(private val context: Context) {
                     val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, child.id)
                     val base = child.name.substringBeforeLast('.').lowercase()
                     val fallbackTitle = child.name.substringBeforeLast('.').ifBlank { child.name }
-                    val meta = normalizeFileMeta(
+                    val rawMeta = normalizeFileMeta(
                         readMetadata(fileUri, fallbackTitle),
                         child.name.substringBeforeLast('.'),
                     )
+                    if (!isLongEnough(rawMeta.durationMs)) continue
+                    val meta = applyDownloadedMeta(rawMeta, child.name)
                     // 优先同名歌词/封面，再兼容“歌手 - 歌名.lrc”“歌名.jpg”等常见下载命名。
                     val lyricEntry = lookupSidecar(lyricsByBase, base, meta)
                     val cover = lookupSidecar(coversByBase, base, meta) ?: coverEntry
@@ -698,7 +774,7 @@ class LibraryRepository(private val context: Context) {
                     )
                 }
             }
-            FolderScan(treeUri.toString(), displayName, dedupeFolderTracks(tracks))
+            FolderScan(treeUri.toString(), displayName, filterLibraryTracks(dedupeFolderTracks(tracks)))
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Throwable) {
@@ -769,10 +845,12 @@ class LibraryRepository(private val context: Context) {
                 val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, child.id)
                 val base = child.name.substringBeforeLast('.').lowercase()
                 val fallbackTitle = child.name.substringBeforeLast('.').ifBlank { child.name }
-                val meta = normalizeFileMeta(
+                val rawMeta = normalizeFileMeta(
                     readMetadata(fileUri, fallbackTitle),
                     child.name.substringBeforeLast('.'),
                 )
+                if (!isLongEnough(rawMeta.durationMs)) continue
+                val meta = applyDownloadedMeta(rawMeta, child.name)
                 val lyricEntry = lookupSidecar(lyricsByBase, base, meta)
                 val cover = lookupSidecar(coversByBase, base, meta) ?: coverEntry
                 tracks.add(
@@ -794,7 +872,7 @@ class LibraryRepository(private val context: Context) {
                     )
                 )
             }
-            dedupeFolderTracks(tracks)
+            filterLibraryTracks(dedupeFolderTracks(tracks))
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Throwable) {
@@ -947,9 +1025,12 @@ class LibraryRepository(private val context: Context) {
                     ?.takeIf { it.isNotBlank() && it != "<unknown>" }
                     ?: "未知专辑"
                 val duration = cursor.getLong(durationCol).coerceAtLeast(0L)
+                if (!isLongEnough(duration)) continue
                 val albumId = cursor.getLong(albumIdCol)
-                val baseName = path?.substringAfterLast('/')?.substringBeforeLast('.') ?: title
-                val meta = normalizeFileMeta(AudioMeta(title, artist, album, duration), baseName)
+                val fileName = path?.substringAfterLast('/')
+                val baseName = fileName?.substringBeforeLast('.') ?: title
+                val normalized = normalizeFileMeta(AudioMeta(title, artist, album, duration), baseName)
+                val meta = applyDownloadedMeta(normalized, fileName)
                 result.add(
                     Track(
                         id = id,
@@ -995,12 +1076,14 @@ class LibraryRepository(private val context: Context) {
         private const val MAX_SCAN_DEPTH = 9
         private const val MAX_SCAN_DIRS = 2400
         private const val MAX_DIRECT_TRACKS = 1500
-        private const val MIN_DIRECT_MUSIC_DURATION_MS = 8_000L
+        private const val MIN_LOCAL_DURATION_MS = 60_000L
         private val PLAYLIST_EXTENSIONS = setOf("m3u", "m3u8", "pls", "xlsp")
         private val AUDIO_EXTENSIONS = setOf(
             "mp3", "flac", "wav", "m4a", "aac", "ogg", "oga", "opus", "mka",
             "ape", "wma", "aiff", "aif", "dsf", "dff",
         )
+
+        internal fun isLongEnough(durationMs: Long): Boolean = durationMs > MIN_LOCAL_DURATION_MS
 
         internal fun isSupportedAudio(name: String, mime: String?): Boolean {
             val ext = name.substringAfterLast('.', "").lowercase()

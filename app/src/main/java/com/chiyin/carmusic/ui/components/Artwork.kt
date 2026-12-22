@@ -74,8 +74,14 @@ fun TrackCover(
 }
 
 @Composable
-fun TrackCoverRounded(track: Track?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 6.dp) {
-    TrackCover(track, size, modifier, RoundedCornerShape(corner))
+fun TrackCoverRounded(
+    track: Track?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    corner: Dp = 6.dp,
+    allowOnline: Boolean = false,
+) {
+    TrackCover(track, size, modifier, RoundedCornerShape(corner), allowOnline = allowOnline)
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.ui.portrait
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ import com.chiyin.carmusic.playback.AudioSettings
 import com.chiyin.carmusic.playback.FolderSummary
 import com.chiyin.carmusic.playback.PlaybackOptions
 import com.chiyin.carmusic.playback.PlayerViewModel
+import com.chiyin.carmusic.ui.theme.AppButtonShape
 import com.chiyin.carmusic.ui.theme.MengYinTheme
 import com.chiyin.carmusic.ui.theme.Skin
 import kotlinx.coroutines.delay
@@ -95,7 +97,17 @@ fun SettingsPortraitScreen(
     showPageHeader: Boolean = true,
 ) {
     val audioSettings by viewModel.audioSettings.collectAsStateWithLifecycle()
+    val musicSources by viewModel.musicSources.collectAsStateWithLifecycle(initialValue = emptyList())
     var showAudioEffects by rememberSaveable { mutableStateOf(false) }
+    var showMusicSources by rememberSaveable { mutableStateOf(false) }
+    if (showMusicSources) {
+        MusicSourceScreen(
+            viewModel = viewModel,
+            skin = skin,
+            onBack = { showMusicSources = false },
+        )
+        return
+    }
     if (showAudioEffects) {
         AudioEffectsScreen(
             skin = skin,
@@ -208,6 +220,10 @@ fun SettingsPortraitScreen(
                                 onPickFolder = onPickFolder,
                                 onClearFolders = onClearFolders,
                             )
+                            MusicSourceEntrySection(
+                                sources = musicSources,
+                                onOpen = { showMusicSources = true },
+                            )
                             PlaybackSection(
                                 playbackSpeed = playbackSpeed,
                                 sleepTimerMinutes = sleepTimerMinutes,
@@ -256,6 +272,10 @@ fun SettingsPortraitScreen(
                         onRequestPermission = onRequestPermission,
                         onPickFolder = onPickFolder,
                         onClearFolders = onClearFolders,
+                    )
+                    MusicSourceEntrySection(
+                        sources = musicSources,
+                        onOpen = { showMusicSources = true },
                     )
                     PlaybackSection(
                         playbackSpeed = playbackSpeed,
@@ -375,7 +395,7 @@ private fun SkinTile(
     modifier: Modifier = Modifier,
 ) {
     val colors = MengYinTheme.colors
-    val shape = RoundedCornerShape(10.dp)
+    val shape = AppButtonShape
     Column(
         modifier = modifier
             .height(94.dp)
@@ -603,9 +623,9 @@ private fun CarSection(
         )
         RowDivider()
         SettingsRow(
-            title = "断点续播",
-            subtitle = "播放中退出自动续播，暂停保持",
-            trailing = "已启用",
+            title = "播放记忆",
+            subtitle = "记住上次曲目与进度，启动后保持暂停不自动播放",
+            trailing = "仅记忆",
             trailingAccent = false,
         )
     }
@@ -647,16 +667,16 @@ private fun AudioEngineSection(
 @Composable
 private fun AboutSection(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
-    val repoUrl = "https://github.com/fengxinz0536/MengYin-Car-Music"
+    val repoUrl = "https://github.com/fengxinz0536/MoYin-Muysic"
     SettingsSection(title = "关于", modifier = modifier, trailing = BuildConfig.VERSION_NAME) {
         SettingsRow(
-            title = "梦音MUYSIC ${BuildConfig.VERSION_NAME}",
+            title = "${stringResource(R.string.brand_name)} ${BuildConfig.VERSION_NAME}",
             subtitle = "原生重构版 · Android 5.0+ / 32 & 64 位",
         )
         RowDivider()
         SettingsRow(
             title = "GitHub 仓库",
-            subtitle = "github.com/fengxinz0536/MengYin-Car-Music",
+            subtitle = "github.com/fengxinz0536/MoYin-Muysic",
             subtitleLink = true,
             onClick = { runCatching { uriHandler.openUri(repoUrl) } },
         )
@@ -808,7 +828,7 @@ private fun SettingsRow(
                 Box(
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(AppButtonShape)
                         .background(colors.surfaceVariant)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
@@ -832,15 +852,15 @@ private fun OptionChip(
     onClick: () -> Unit,
 ) {
     val colors = MengYinTheme.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = AppButtonShape
     Box(
         modifier = Modifier
-            .height(36.dp)
+            .height(30.dp)
             .clip(shape)
             .background(if (selected) colors.accentSoft else colors.surfaceVariant)
             .then(if (selected) Modifier.border(1.dp, colors.accent.copy(alpha = 0.65f), shape) else Modifier)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

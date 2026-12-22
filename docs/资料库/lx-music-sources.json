@@ -1,0 +1,172 @@
+{
+  "title": "洛雪音乐源清单",
+  "source_repository": "pdone/lx-music-source",
+  "status_checked_at": "2026-12-20 10:27",
+  "base_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/",
+  "proxy_base_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/",
+  "total": 18,
+  "sources": [
+    {
+      "slug": "changqing",
+      "name": "ChangQing",
+      "alias": "长青SVIP音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/changqing/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/changqing/latest.js"
+    },
+    {
+      "slug": "doubao",
+      "name": "DouBao",
+      "alias": "豆包定制聚合音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/doubao/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/doubao/latest.js"
+    },
+    {
+      "slug": "feichangdao",
+      "name": "FeiChangDao",
+      "alias": "非常刀",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/feichangdao/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/feichangdao/latest.js"
+    },
+    {
+      "slug": "fish",
+      "name": "Fish",
+      "alias": "fish_music",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/fish/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/fish/latest.js"
+    },
+    {
+      "slug": "helloworld",
+      "name": "HelloWorld",
+      "alias": "Hello World",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/helloworld/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/helloworld/latest.js"
+    },
+    {
+      "slug": "huanyin",
+      "name": "HuanYin",
+      "alias": "幻音音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/huanyin/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/huanyin/latest.js"
+    },
+    {
+      "slug": "hyw",
+      "name": "HYW",
+      "alias": "HYWmusic 公益版",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/hyw/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/hyw/latest.js"
+    },
+    {
+      "slug": "jiexiang",
+      "name": "JieXiang",
+      "alias": "杰翔聚合音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/jiexiang/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/jiexiang/latest.js"
+    },
+    {
+      "slug": "juhe",
+      "name": "JuheApi",
+      "alias": "聚合API接口",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/juhe/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/juhe/latest.js"
+    },
+    {
+      "slug": "qdy",
+      "name": "QDY",
+      "alias": "QDY 音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/qdy/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/qdy/latest.js"
+    },
+    {
+      "slug": "qingliang",
+      "name": "QingLiang",
+      "alias": "轻量音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/qingliang/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/qingliang/latest.js"
+    },
+    {
+      "slug": "suyin",
+      "name": "SuYin",
+      "alias": "溯音音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/suyin/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/suyin/latest.js"
+    },
+    {
+      "slug": "xinghai",
+      "name": "XingHai",
+      "alias": "星海音乐源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/xinghai/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/xinghai/latest.js"
+    },
+    {
+      "slug": "xinglan",
+      "name": "XingLan",
+      "alias": "星澜聚合音源",
+      "status": "ok",
+      "note": "",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/xinglan/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/xinglan/latest.js"
+    },
+    {
+      "slug": "flower",
+      "name": "Flower",
+      "alias": "野花音源",
+      "status": "warn",
+      "note": "脚本可下载，但实际取链异常",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/flower/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/flower/latest.js"
+    },
+    {
+      "slug": "grass",
+      "name": "Grass",
+      "alias": "野草音源",
+      "status": "warn",
+      "note": "脚本可下载，但实际取链异常",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/grass/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/grass/latest.js"
+    },
+    {
+      "slug": "huibq",
+      "name": "Huibq",
+      "alias": "Huibq 音源",
+      "status": "fail",
+      "note": "上游域名 api.huibq.com 解析失败",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/huibq/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/huibq/latest.js"
+    },
+    {
+      "slug": "yuningxi",
+      "name": "YuNingXi",
+      "alias": "lx-玉宁熙-Pro",
+      "status": "unknown",
+      "note": "链接可下载，取链未纳入每日检测",
+      "raw_url": "https://raw.githubusercontent.com/pdone/lx-music-source/main/yuningxi/latest.js",
+      "proxy_url": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/yuningxi/latest.js"
+    }
+  ]
+}

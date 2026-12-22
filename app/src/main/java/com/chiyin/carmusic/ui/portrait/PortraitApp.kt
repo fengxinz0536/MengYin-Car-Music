@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.ui.portrait
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -138,6 +139,9 @@ fun PortraitApp(
                     folderNotice = folderNotice,
                     onPickFolder = onPickFolder,
                     onDismissFolderNotice = onDismissFolderNotice,
+                    onRemoveTrack = { viewModel.removeTrackFromLibrary(it) },
+                    onCloseSource = { viewModel.closeLibrarySource(it) },
+                    onAddToQueue = { viewModel.addToQueue(it) },
                 )
 
                 PortraitTab.ALBUMS -> AlbumsPortraitScreen(
@@ -152,10 +156,12 @@ fun PortraitApp(
                 PortraitTab.SEARCH -> SearchPortraitScreen(
                     tracks = tracks,
                     state = state,
+                    viewModel = viewModel,
                     onPlayTrack = {
                         viewModel.playTrack(it, tracks)
                         tab = PortraitTab.PLAYBACK.ordinal
                     },
+                    onPlayOnlinePlayed = { tab = PortraitTab.PLAYBACK.ordinal },
                 )
 
                 PortraitTab.SETTINGS -> SettingsPortraitScreen(
@@ -237,7 +243,7 @@ private fun NowPlayingPortrait(
 
     Column(Modifier.fillMaxSize()) {
         SmartisanHeader(
-            title = current?.title ?: "梦音MUYSIC",
+            title = current?.title ?: stringResource(R.string.brand_name),
             subtitle = current?.artist ?: "本地与在线音乐播放器",
             leftPainter = painterResource(R.drawable.ic_arrow_drop_down),
             onLeftClick = onOpenLibrary,

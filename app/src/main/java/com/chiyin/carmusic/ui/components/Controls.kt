@@ -275,7 +275,7 @@ fun MiniPlayerBar(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrackCoverRounded(track, 46.dp)
+            TrackCoverRounded(track, 46.dp, allowOnline = true)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
                     text = track.title,

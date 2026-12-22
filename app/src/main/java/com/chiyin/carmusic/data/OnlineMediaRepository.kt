@@ -42,7 +42,7 @@ data class LyricsReloadResult(val raw: String, val channel: LyricsChannel?)
  */
 object OnlineMediaRepository {
 
-    private const val USER_AGENT = "MengYinMusic/2.0 (Android local music player)"
+    private const val USER_AGENT = "Muysic/3.0 (Android local music player)"
     private const val NET_EASE_REFERER = "https://music.163.com/"
     private val TIME_TAG = Regex("\\[\\d{1,2}:\\d{1,2}(?:[.:]\\d{1,3})?]")
     private val ARTWORK_SIZE = Regex("/\\d+x\\d+bb\\.")
@@ -130,7 +130,6 @@ object OnlineMediaRepository {
     }
 
     suspend fun fetchLyrics(context: Context, track: Track): String? {
-        if (track.isOnline) return null
         val query = queryFor(track)
         if (query.title.isBlank() || query.title == "未知歌曲") return null
         readCachedLyrics(context, track)?.let { return it }
@@ -160,7 +159,6 @@ object OnlineMediaRepository {
      * 如果该渠道没有结果，再尝试剩余渠道。成功结果会覆盖该曲目的本地歌词索引。
      */
     suspend fun refreshLyrics(context: Context, track: Track): LyricsReloadResult {
-        if (track.isOnline) return LyricsReloadResult("", null)
         val query = queryFor(track)
         if (query.title.isBlank() || query.title == "未知歌曲") return LyricsReloadResult("", null)
         if (!isNetworkAvailable(context)) return LyricsReloadResult("", null)
@@ -186,7 +184,6 @@ object OnlineMediaRepository {
     }
 
     suspend fun fetchCover(context: Context, track: Track): ByteArray? {
-        if (track.isOnline) return null
         val query = queryFor(track)
         if (query.title.isBlank() || query.title == "未知歌曲") return null
         val key = cacheKeyFor(track)
@@ -199,7 +196,10 @@ object OnlineMediaRepository {
             currentCoroutineContext().ensureActive()
             lock.withLock {
                 readCachedBytes(file)?.let { return it }
-                val bytes = findItunesCover(query) ?: findNeteaseCover(query)
+                // 在线搜索接口直接给出的封面优先下载，其余平台再用 iTunes / 网易云按歌名歌手匹配兜底。
+                val direct = track.artworkUrl?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?.let { downloadImage(it) }
+                val bytes = direct ?: findItunesCover(query) ?: findNeteaseCover(query)
                 if (bytes != null) writeCache(file, bytes)
                 return bytes
             }
@@ -209,14 +209,12 @@ object OnlineMediaRepository {
     }
 
     fun readCachedLyrics(context: Context, track: Track): String? {
-        if (track.isOnline) return null
         readCachedText(trackLyricsFile(context, track))?.let { return it }
         val key = cacheKeyFor(track)
         return readCachedText(cacheFile(context, "lyrics", "$key.lrc"))
     }
 
     fun readCachedCover(context: Context, track: Track): ByteArray? {
-        if (track.isOnline) return null
         val key = cacheKeyFor(track)
         return readCachedBytes(cacheFile(context, "covers", "$key.img"))
     }
@@ -348,7 +346,8 @@ object OnlineMediaRepository {
 
     private fun neteaseSearch(title: String, artist: String): List<NetSong>? {
         val query = if (MediaMatch.isUnknownArtist(artist)) title else "$title $artist"
-        val url = "https://music.163.com/api/cloudsearch/pc?s=${encode(query)}&type=1&limit=10&offset=0"
+        // /api/cloudsearch/pc 在移动网络下常返回空响应；改用公开网页搜索接口并用旧字段兼容解析。
+        val url = "https://music.163.com/api/search/get/web?s=${encode(query)}&type=1&limit=10&offset=0"
         val text = getText(url, neteaseHeaders()) ?: return null
         val songs = runCatching {
             JSONObject(text).optJSONObject("result")?.optJSONArray("songs")
@@ -359,21 +358,21 @@ object OnlineMediaRepository {
             val id = item.optLong("id", -1L)
             if (id <= 0L) continue
             val artistNames = buildList {
-                val arr: JSONArray? = item.optJSONArray("ar")
+                val arr: JSONArray? = item.optJSONArray("artists") ?: item.optJSONArray("ar")
                 if (arr != null) {
                     for (j in 0 until arr.length()) {
                         arr.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { add(it) }
                     }
                 }
             }.joinToString("/")
-            val albumObj = item.optJSONObject("al")
+            val albumObj = item.optJSONObject("album") ?: item.optJSONObject("al")
             result.add(
                 NetSong(
                     id = id,
                     name = item.optString("name"),
                     artist = artistNames,
                     album = albumObj?.optString("name").orEmpty(),
-                    durationMs = item.optLong("dt", 0L),
+                    durationMs = item.optLong("duration", item.optLong("dt", 0L)),
                     picUrl = albumObj?.optString("picUrl")?.takeIf { it.isNotBlank() },
                 )
             )
@@ -391,12 +390,13 @@ object OnlineMediaRepository {
 
     private fun getText(url: String, headers: Map<String, String> = emptyMap()): String? {
         return runCatching {
-            val builder = Request.Builder().url(url).header("User-Agent", USER_AGENT)
-            if (!headers.containsKey("User-Agent")) {
-                headers.forEach { (k, v) -> builder.header(k, v) }
-            } else {
-                headers.forEach { (k, v) -> if (k != "User-Agent") builder.header(k, v) }
+            val builder = Request.Builder().url(url)
+            var hasUserAgent = false
+            headers.forEach { (k, v) ->
+                if (k == "User-Agent" && v.isNotBlank()) hasUserAgent = true
+                builder.header(k, v)
             }
+            if (!hasUserAgent) builder.header("User-Agent", USER_AGENT)
             client.newCall(builder.build()).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val bytes = response.body?.bytes() ?: return null

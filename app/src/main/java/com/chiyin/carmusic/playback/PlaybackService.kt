@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.playback
 
+import com.chiyin.carmusic.R
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.res.Configuration
@@ -11,7 +12,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.chiyin.carmusic.data.ArtworkRepository
@@ -95,7 +99,18 @@ class PlaybackService : MediaSessionService() {
             .build()
         val dsp = MengYinDspProcessor()
         dspProcessor = dsp
+        // 在线源返回的音频地址常带 302 且 HTTPS 会跳到 HTTP CDN；网易外链对默认 ExoPlayer/ExoPlayerLib UA 会返回 404 网页。
+        // 统一使用移动浏览器 UA，并允许跨协议重定向，否则源解析成功但播放器会静默/报错无法播放。
+        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(ONLINE_MEDIA_USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(20_000)
+        val mediaSourceFactory = DefaultMediaSourceFactory(
+            DefaultDataSource.Factory(this, httpDataSourceFactory)
+        )
         val exoPlayer = ExoPlayer.Builder(this, MengYinRenderersFactory(this, dsp))
+            .setMediaSourceFactory(mediaSourceFactory)
             // 声明为音乐媒体流并接管音频焦点：导航播报临时占用焦点时 ExoPlayer 自动压低，播报结束后恢复。
             .setAudioAttributes(carAudioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -324,7 +339,7 @@ class PlaybackService : MediaSessionService() {
             view.hide()
             return
         }
-        val title = media.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "梦音MUYSIC"
+        val title = media.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: getString(R.string.brand_name)
         val position = activePlayer.currentPosition.coerceAtLeast(0L)
         val index = LrcParser.activeIndex(lyricsLines, position)
         val line = lyricsLines.getOrNull(index)?.text?.takeIf { it.isNotBlank() }
@@ -411,5 +426,11 @@ class PlaybackService : MediaSessionService() {
             dir.listFiles()?.firstOrNull { it.isFile && it.name.lowercase() in wanted }
         }.getOrNull() ?: return null
         return Uri.fromFile(lyric).toString()
+    }
+
+    companion object {
+        /** 兼容网易云等外链对播放器 UA 的校验；不使用默认 ExoPlayer UA。 */
+        private const val ONLINE_MEDIA_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     }
 }

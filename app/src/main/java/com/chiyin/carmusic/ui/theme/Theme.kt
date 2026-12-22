@@ -13,7 +13,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import com.chiyin.carmusic.data.SettingsRepository
+
+/** 全应用统一的微圆角按钮形状，与在线搜索歌单封面圆角保持一致。 */
+val AppButtonShape = RoundedCornerShape(8.dp)
 
 enum class Skin(val id: String, val label: String) {
     LIGHT(SettingsRepository.SKIN_LIGHT, "浅色"),

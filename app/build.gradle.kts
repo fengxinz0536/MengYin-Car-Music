@@ -13,8 +13,8 @@ android {
         applicationId = "com.chiyin.carmusic"
         minSdk = 21
         targetSdk = 35
-        versionCode = 121
-        versionName = "2.0.0-alpha22"
+        versionCode = 212
+        versionName = "3.0.0-alpha12-01"
     }
 
     buildTypes {
@@ -69,6 +69,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(files("libs/wrapper-android-3.2.3.aar", "libs/wrapper-java-3.2.3.jar"))
 
     testImplementation("junit:junit:4.13.2")
 }

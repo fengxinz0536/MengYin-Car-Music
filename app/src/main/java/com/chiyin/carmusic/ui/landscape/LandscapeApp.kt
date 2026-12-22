@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.ui.landscape
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,6 +124,7 @@ fun LandscapeApp(
                 onRepeat = { viewModel.cycleRepeatMode() },
                 onShuffle = { viewModel.toggleShuffle() },
                 onPlayQueueIndex = { index -> viewModel.playQueue(state.queue, index) },
+                onRemoveQueueIndex = { index -> viewModel.removeQueueItem(index) },
                 onReloadLyrics = { viewModel.reloadLyrics() },
             )
         } else {
@@ -182,10 +184,13 @@ internal fun LandscapeNowPlaying(
     onRepeat: () -> Unit,
     onShuffle: () -> Unit,
     onPlayQueueIndex: (Int) -> Unit = {},
+    onRemoveQueueIndex: (Int) -> Unit = {},
     onReloadLyrics: () -> Unit = {},
 ) {
     val palette = rememberStagePalette(skin)
     val audioSettings by viewModel.audioSettings.collectAsStateWithLifecycle()
+    val libraryTracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val folderCollections by viewModel.folderCollections.collectAsStateWithLifecycle()
     var showAudioEffects by rememberSaveable { mutableStateOf(false) }
     if (showAudioEffects) {
         Box(Modifier.fillMaxSize().mengYinBackground(MengYinTheme.colors)) {
@@ -294,6 +299,10 @@ internal fun LandscapeNowPlaying(
                         isOnline = isOnline,
                         onSelectPane = { rightPane = it },
                         onPlayQueueIndex = onPlayQueueIndex,
+                        onRemoveQueueIndex = onRemoveQueueIndex,
+                        libraryTracks = libraryTracks,
+                        folderCollections = folderCollections,
+                        onAddTracksToQueue = { viewModel.addToQueue(it) },
                         onReloadLyrics = onReloadLyrics,
                         modifier = Modifier.weight(0.52f).fillMaxHeight(),
                     )
@@ -414,6 +423,10 @@ private fun LandscapeLyricsStage(
     isOnline: Boolean,
     onSelectPane: (Int) -> Unit,
     onPlayQueueIndex: (Int) -> Unit,
+    onRemoveQueueIndex: (Int) -> Unit = {},
+    libraryTracks: List<Track> = emptyList(),
+    folderCollections: List<FolderCollection> = emptyList(),
+    onAddTracksToQueue: (List<Track>) -> Unit = {},
     onReloadLyrics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -423,11 +436,6 @@ private fun LandscapeLyricsStage(
         else -> 21.sp
     }
     val combinedLineHeight = (combinedSize.value * 1.24f).sp
-    val combinedDividerHeight = when {
-        tablet -> 18.dp
-        compact -> 12.dp
-        else -> 14.dp
-    }
     val topSpace = when {
         tablet -> 12.dp
         compact -> 0.dp
@@ -435,15 +443,20 @@ private fun LandscapeLyricsStage(
     }
     Column(modifier.fillMaxHeight().padding(top = topSpace)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val titleMaxWidth = maxWidth * 0.58f
-            val artistMaxWidth = maxWidth * 0.34f
-            Row(
+            val titleMaxWidth = maxWidth * if (compact) 0.86f else 0.80f
+            val artistMaxWidth = maxWidth * if (compact) 0.66f else 0.60f
+            val artistSize = when {
+                tablet -> 15.sp
+                compact -> 11.sp
+                else -> 12.sp
+            }
+            // 标题独立居中，与下方居中歌词共用同一条中轴线；歌手名缩小放在下一行，避免挤压标题偏移。
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 MarqueeText(
-                    text = state.current?.title ?: "梦音MUYSIC",
+                    text = state.current?.title ?: stringResource(R.string.brand_name),
                     style = TextStyle(
                         color = palette.textPrimary,
                         fontSize = combinedSize,
@@ -451,26 +464,21 @@ private fun LandscapeLyricsStage(
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold,
                     ),
-                    textAlign = TextAlign.End,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = titleMaxWidth),
-                )
-                Box(
-                    Modifier
-                        .padding(horizontal = if (compact) 7.dp else 10.dp)
-                        .width(1.dp)
-                        .height(combinedDividerHeight)
-                        .background(palette.divider),
                 )
                 Text(
                     text = state.current?.artist ?: "选择一首歌曲开始播放",
                     color = palette.textSecondary,
-                    fontSize = combinedSize,
-                    lineHeight = combinedLineHeight,
+                    fontSize = artistSize,
+                    lineHeight = (artistSize.value * 1.22f).sp,
                     fontWeight = FontWeight.Light,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.widthIn(max = artistMaxWidth),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .widthIn(max = artistMaxWidth)
+                        .padding(top = if (compact) 0.dp else 1.dp),
                 )
             }
         }
@@ -502,6 +510,10 @@ private fun LandscapeLyricsStage(
                 compact = compact,
                 tablet = tablet,
                 onPlayQueueIndex = onPlayQueueIndex,
+                onRemoveQueueIndex = onRemoveQueueIndex,
+                localTracks = libraryTracks,
+                folderCollections = folderCollections,
+                onAddTracksToQueue = onAddTracksToQueue,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -592,6 +604,9 @@ private fun LandscapeLibrary(
                     folderNotice = folderNotice,
                     onPickFolder = onPickFolder,
                     onDismissFolderNotice = onDismissFolderNotice,
+                    onRemoveTrack = { viewModel.removeTrackFromLibrary(it) },
+                    onCloseSource = { viewModel.closeLibrarySource(it) },
+                    onAddToQueue = { viewModel.addToQueue(it) },
                     wideActions = showLabels,
                     showPageHeader = false,
                 )
@@ -609,11 +624,13 @@ private fun LandscapeLibrary(
                 PortraitTab.SEARCH -> SearchPortraitScreen(
                     tracks = tracks,
                     state = state,
+                    viewModel = viewModel,
                     onPlayTrack = {
                         viewModel.playTrack(it, tracks)
                         openPlayer()
                     },
                     showPageHeader = false,
+                    onPlayOnlinePlayed = { openPlayer() },
                 )
 
                 PortraitTab.SETTINGS -> SettingsPortraitScreen(

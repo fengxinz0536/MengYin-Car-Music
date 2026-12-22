@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.ui.portrait
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +66,7 @@ import com.chiyin.carmusic.R
 import com.chiyin.carmusic.playback.AudioSettings
 import com.chiyin.carmusic.playback.EqPreset
 import com.chiyin.carmusic.playback.PlaybackCore
+import com.chiyin.carmusic.ui.theme.AppButtonShape
 import com.chiyin.carmusic.ui.theme.MengYinTheme
 import com.chiyin.carmusic.ui.theme.Skin
 import kotlin.math.abs
@@ -232,16 +234,16 @@ private fun KernelSection(
         PlaybackCore.entries.forEachIndexed { index, core ->
             if (index > 0) ToneDivider()
             val selected = settings.core == core
-            val shape = RoundedCornerShape(8.dp)
+            val shape = AppButtonShape
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
                     .clip(shape)
                     .background(if (selected) colors.accentSoft else colors.surface)
                     .then(if (selected) Modifier.border(1.dp, colors.accent.copy(alpha = 0.65f), shape) else Modifier)
                     .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelectCore(core) })
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioMark(selected = selected)
@@ -301,7 +303,7 @@ private fun DspSection(
     val colors = MengYinTheme.colors
     val dspOn = settings.dspEnabled
     ToneSection(
-        title = "梦音MUYSIC DSP 插件链",
+        title = "${stringResource(R.string.brand_name)} DSP 插件链",
         trailing = if (dspOn) "实时 PCM" else "已旁路",
         modifier = modifier,
     ) {
@@ -705,10 +707,10 @@ private fun ToneChip(
     onClick: () -> Unit,
 ) {
     val colors = MengYinTheme.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = AppButtonShape
     Box(
         modifier = Modifier
-            .height(36.dp)
+            .height(30.dp)
             .clip(shape)
             .background(if (selected) colors.accentSoft else colors.surfaceVariant)
             .then(if (selected) Modifier.border(1.dp, colors.accent.copy(alpha = 0.65f), shape) else Modifier)

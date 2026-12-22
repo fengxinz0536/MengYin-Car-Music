@@ -9,7 +9,7 @@ import java.io.File
 object AudioCompat {
 
     fun requiresSoftwareDecode(track: Track, forceFlac: Boolean = false): Boolean =
-        FlacCompat.requiresSoftwareDecode(track, forceFlac) || ApeCompat.requiresSoftwareDecode(track)
+        !track.isOnline && (FlacCompat.requiresSoftwareDecode(track, forceFlac) || ApeCompat.requiresSoftwareDecode(track))
 
     fun cachedWav(context: Context, track: Track, forceFlac: Boolean = false): File? =
         FlacCompat.cachedWav(context, track, forceFlac) ?: ApeCompat.cachedWav(context, track)

@@ -1,5 +1,6 @@
 package com.chiyin.carmusic.playback
 
+import com.chiyin.carmusic.R
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -237,7 +238,7 @@ class FloatingLyricsOverlay(context: Context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val metrics = fillPaint.fontMetrics
             val textHeight = metrics.bottom - metrics.top
-            val contentWidth = fillPaint.measureText(displayText.ifBlank { "梦音MUYSIC" })
+            val contentWidth = fillPaint.measureText(displayText.ifBlank { context.getString(R.string.brand_name) })
             val desiredWidth = max(contentWidth + padH * 2f, dp(84f))
             val desiredHeight = max(textHeight + padV * 2f, dp(44f))
             setMeasuredDimension(ceil(desiredWidth).toInt(), ceil(desiredHeight).toInt())
