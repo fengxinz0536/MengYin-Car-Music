@@ -22,8 +22,8 @@ jobs:
       - name: Download and verify repository source bundle
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/FhMRY8uqHm"
-          echo "3bc9a69aaa236e166c0dfa37f7249f5affcd50cbcbd7f8569d16317968b7071b  /tmp/mengyin-source.zip" | sha256sum -c -
+          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/UT3DqJlFZh"
+          echo "55736583dcb3c88787fdb291805b8911a424d32ff4b438629bc11cee1492d95b  /tmp/mengyin-source.zip" | sha256sum -c -
           unzip -o /tmp/mengyin-source.zip -d .
           rm -f local.properties
 
@@ -39,10 +39,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          git add -f "梦音-v3.0.0-alpha12-01-debug.apk"
           if git diff --cached --quiet; then
             echo "Repository already up to date"
           else
-            git commit -m "Release v3.0.0-alpha12-01: source, APK, README and detailed changelog"
+            git commit -m "Release v3.0.0-alpha12-01: include APK in repository root"
             git push
           fi
 
