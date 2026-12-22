@@ -4,20 +4,23 @@
 
 梦音（MoYin / MUYSIC）是一款面向 **安卓手机竖屏** 与 **车机横屏** 双形态的原生音乐播放器，基于 Kotlin + Jetpack Compose + Media3 构建。它把本地曲库、车机交互、歌词封面、播放列表与音效控制做进同一套轻量应用里，尤其适合 Android 6–9 的老车机、旧手机和注重本地播放的用户。
 
-[![Version](https://img.shields.io/badge/version-3.0.0--alpha12--02-e0566b)](https://github.com/fengxinz0536/MoYin-Muysic/releases)
+[![Version](https://img.shields.io/badge/version-3.0.0-e0566b)](https://github.com/fengxinz0536/MoYin-Muysic/releases)
 [![Platform](https://img.shields.io/badge/Android-5.0%2B-3ddc84)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff)](https://kotlinlang.org)
 [![License](https://img.shields.io/badge/use-personal%20%26%20learning-lightgrey)](#说明)
 
 ## 最新版本
 
-- 版本：**v3.0.0-alpha12-02**（versionCode **213**）
-- APK：[梦音-v3.0.0-alpha12-02-debug.apk](./梦音-v3.0.0-alpha12-02-debug.apk)
-- 大小：18,111,097 字节（约 17.3 MB）
-- SHA-256：`ca3c42483766edf4deb721fcd4831df03956932a72065e63a7a4ee7ec0037fe5`
-- 测试：**67 项单元测试全部通过**；已在 vivo X9s Plus（Android 8.1，1080×1920）完成横竖屏与冷启动播放真机验收
-- 本版重点：**优化车机刚启动后点播放的卡顿**——启动自动扫描延后并给播放让路、启动不再预建队列与预缓冲、文件夹歌曲元数据持久化缓存、暂停后不再重复写进度
-- 详细更新日志：[CHANGELOG.md](./CHANGELOG.md) ｜ [v3.0.0-alpha12-02 升级说明](./docs/更新说明-v3.0.0-alpha12-02.md)
+- 版本：**v3.0.0 正式版**（versionCode **300**）
+- APK（按设备 ABI 二选一）：
+  - 64 位：[梦音-v3.0.0-arm64-v8a-release.apk](./梦音-v3.0.0-arm64-v8a-release.apk)（11,695,091 字节，约 11.2 MB）  
+    SHA-256：`8ae5b5e0dc1f11aa30ea8ca72340f20ea6b9d2d67fca2e34345c6f4405c70e94`
+  - 32 位：[梦音-v3.0.0-armeabi-v7a-release.apk](./梦音-v3.0.0-armeabi-v7a-release.apk)（11,646,133 字节，约 11.1 MB）  
+    SHA-256：`270d134e02a72fa24bbc0a83cbed4406d2d585bfc6f7571641bff1692d2cbec3`
+- 签名：**Release 签名**（证书 SHA-256 `b4fb66b6285f0c2e1d4eb960d120cd87d1b0adbe9993a7aba3263f4847bfcb91`）
+- 测试：**67 项单元测试全部通过**；vivo X9s Plus（Android 8.1，1080×1920）真机安装、冷启动、本地曲库扫描与播放验收通过
+- 本版重点：**3.0 正式版发布**——双 ABI 分包与 Release 签名，合入 3.0 全部本地播放、车机横屏、自定义源/在线检索与下载能力，以及启动点播卡顿优化
+- 详细更新日志：[CHANGELOG.md](./CHANGELOG.md) ｜ [v3.0.0 正式版更新说明](./docs/更新说明-v3.0.0.md)
 - GitHub Releases：<https://github.com/fengxinz0536/MoYin-Muysic/releases>
 
 ## 为什么选择梦音
@@ -74,21 +77,25 @@
 
 ## 安装与升级
 
-1. 下载最新 APK 到手机或车机存储。
-2. 在文件管理器中点击安装；如系统提示，请允许「安装未知来源应用」。
-3. 已安装同包名、同签名旧版本可直接覆盖升级；如提示签名不一致，请先备份歌单与设置，卸载旧版后再安装。
-4. 首次启动请授予媒体读取权限；如需桌面悬浮歌词，请额外授予悬浮窗权限。
+1. 先确认设备架构：常见 64 位手机/车机选 `arm64-v8a`，较老的 32 位车机选 `armeabi-v7a`（不确定时可在「设置 → 关于手机」或车机系统信息中查看）。
+2. 下载对应 APK 到手机或车机存储，在文件管理器中点击安装；如系统提示，请允许「安装未知来源应用」。
+3. **从 alpha 调试版升级到 3.0.0 正式版**：正式版使用独立的 Release 签名，与旧调试版签名不同，不能直接覆盖安装。请先卸载旧版，再安装正式版；卸载只清除应用内设置、隐藏列表和已导入的源脚本，不会删除音乐文件。升级后重新授予媒体权限、选择下载文件夹并导入源脚本即可。
+4. 后续同签名的 3.0.x 正式版可直接覆盖升级，请妥善备份自己的 Release 签名密钥。
+5. 首次启动请授予媒体读取权限；如需桌面悬浮歌词，请额外授予悬浮窗权限。
 
 ## 从源码构建
 
 环境要求：JDK 17、Android SDK（compileSdk 35 / buildTools 35.0.0）、Gradle 8.10.2。
 
 ```bash
-# 在 local.properties 中配置 sdk.dir 后执行
+# 调试构建：在 local.properties 中配置 sdk.dir 后执行
 gradle :app:assembleDebug :app:testDebugUnitTest
+
+# 正式构建（双 ABI 分包 + Release 签名）：需在仓库根目录配置 keystore.properties
+gradle :app:assembleRelease :app:testDebugUnitTest
 ```
 
-生成 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。项目内置 QuickJS 本地 AAR（`app/libs/`）以支持可选扩展脚本，离线即可构建。
+调试 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`；正式版分包 APK 位于 `app/build/outputs/apk/release/`。正式构建使用的 `keystore.properties` 与 `signing/` 目录已加入 `.gitignore`，不会提交到仓库。项目内置 QuickJS 本地 AAR（`app/libs/`）以支持可选扩展脚本，离线即可构建。
 
 ## 目录结构
 
@@ -120,5 +127,5 @@ docs/           产品方案、版本说明与开源许可
 ## 说明
 
 - 本软件由 AI 辅助生成，仅供个人学习与娱乐使用；不内置任何音乐内容或盗版音源，用户自行导入的扩展脚本及内容需自行确保合法合规。
-- 当前版本为 3.0 预发布版（alpha），功能与界面仍在持续打磨；APK 为 debug 构建。
-- 历史版本：v3.0.0-alpha12-02（当前最新预发布版）、v3.0.0-alpha12-01、v2.0.0-alpha22、v1.3.3-diag18。
+- 当前版本为 **3.0.0 正式版**，采用 Release 签名与 32/64 位 ABI 分包；Android 6 / Android 11 机型回归测试与 2 小时连续播放压测结果将随后续版本补充。
+- 历史版本：v3.0.0-alpha12-02、v3.0.0-alpha12-01、v3.0.0-alpha12、v2.0.0-alpha22、v1.3.3-diag18。
