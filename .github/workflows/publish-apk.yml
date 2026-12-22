@@ -13,6 +13,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,21 +23,21 @@ jobs:
       - name: Download and verify repository source bundle
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/T1vQCUO0f0"
-          echo "a1342f033a1f4ffbd49ba7250e0b1f7b398f9b19fa33a913b25923d087484222  /tmp/mengyin-source.zip" | sha256sum -c -
+          curl -fL --retry 3 --connect-timeout 20 --max-time 240 -o /tmp/mengyin-source.zip "https://aka.doubaocdn.com/s/ShFjpH9DPM"
+          echo "8965d1da62176cdf6e19b69868a77e4d05d67ce982cd188577ed40c0fecafff8  /tmp/mengyin-source.zip" | sha256sum -c -
           unzip -o /tmp/mengyin-source.zip -d .
           rm -f local.properties
 
       - name: Download and verify arm64-v8a release APK
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-arm64-v8a-release.apk" "https://aka.doubaocdn.com/s/BoobWYpc3t"
+          curl -fL --retry 3 --connect-timeout 20 --max-time 240 -o "梦音-v3.0.0-arm64-v8a-release.apk" "https://aka.doubaocdn.com/s/BoobWYpc3t"
           echo "8ae5b5e0dc1f11aa30ea8ca72340f20ea6b9d2d67fca2e34345c6f4405c70e94  梦音-v3.0.0-arm64-v8a-release.apk" | sha256sum -c -
 
       - name: Download and verify armeabi-v7a release APK
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --connect-timeout 20 -o "梦音-v3.0.0-armeabi-v7a-release.apk" "https://aka.doubaocdn.com/s/9ytBZnM647"
+          curl -fL --retry 3 --connect-timeout 20 --max-time 240 -o "梦音-v3.0.0-armeabi-v7a-release.apk" "https://aka.doubaocdn.com/s/9ytBZnM647"
           echo "270d134e02a72fa24bbc0a83cbed4406d2d585bfc6f7571641bff1692d2cbec3  梦音-v3.0.0-armeabi-v7a-release.apk" | sha256sum -c -
 
       - name: Commit source, docs and APKs
@@ -71,9 +72,13 @@ jobs:
           OLD_TAG="v3.0.0-alpha12-02"
           TAG="v3.0.0"
           gh release delete "$OLD_TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" \
-            --title "梦音 MUYSIC v3.0.0 正式版" \
-            --notes-file "docs/更新说明-v3.0.0.md" \
-            --latest \
-            "梦音-v3.0.0-arm64-v8a-release.apk" \
-            "梦音-v3.0.0-armeabi-v7a-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists"
+          else
+            gh release create "$TAG" \
+              --title "梦音 MUYSIC v3.0.0 正式版" \
+              --notes-file "docs/更新说明-v3.0.0.md" \
+              --latest \
+              "梦音-v3.0.0-arm64-v8a-release.apk" \
+              "梦音-v3.0.0-armeabi-v7a-release.apk"
+          fi
